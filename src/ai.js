@@ -1,5 +1,6 @@
 // Enemy AI (owner 1): runs economy, follows a build order, trains an army,
 // scouts, defends its base, and launches escalating attack waves.
+import { HERO_PATHS } from './heroes.js';
 import { TILE } from './terrain.js';
 
 const BUILD_ORDERS = {
@@ -321,7 +322,8 @@ export class AI {
   manageAbilities() {
     const g = this.game;
     for (const u of this.myArmy()) {
-      const ab = u.def.ability;
+      if (u.hero && u.level >= 3 && !u.heroPath) g.chooseHeroPath(u, HERO_PATHS[u.key][this.owner % 2].id);
+      const ab = u.ability;
       if (!ab || u.abilityCd > 0 || u.stunDur > 0) continue;
       if (ab.type === 'heal') {
         // Medics can work between battles. Recheck wounds after each cast so

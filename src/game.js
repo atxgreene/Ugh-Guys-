@@ -15,6 +15,7 @@ import { waterNormalMap } from './textures.js';
 import { ParticlePool, CastEffects } from './fx.js';
 import { Sound } from './audio.js';
 import { Settings } from './settings.js';
+import { HERO_XP, HERO_PATHS, heroBonus } from './heroes.js';
 
 // Entity ids must be deterministic per match (a replay reconstructs the same id
 // space), so this counter is reset at the start of every Game construction.
@@ -23,9 +24,6 @@ let nextId = 1;
 const NEUTRAL_COLOR = 0x808078, NEUTRAL_GLOW = 0xc2b89a;
 const UGRID_CELL = 8;   // spatial-hash cell size (world units) for unitsNear queries
 const HERO_MAX_LEVEL = 5;
-// cumulative XP needed to REACH each level (index = current level). XP is the felled
-// foe's supply cost, so ~a dozen soldiers or a couple of elites earns each rank.
-const HERO_XP = [0, 12, 30, 56, 92];
 // Distinct per-seat HUD colours so free-for-all opponents are tell-apart on the minimap,
 // health bars and selection rings. Seats 0/1 keep the classic green/red; 2/3 add blue/gold.
 const SEAT_CSS = ['#9be86e', '#ff5040', '#5aa0ff', '#ffd23c'];
@@ -96,6 +94,7 @@ function serCmd(name, p) {
     case 'stop':      return { sel: _ids(p.sel) };
     case 'stance':    return { sel: _ids(p.sel), s: p.s };
     case 'ability':   return { u: _id(p.u) };
+    case 'heroPath':  return { u: _id(p.u), path: p.path };
     case 'train':     return { b: _id(p.b), key: p.key };
     case 'upgrade':   return { b: _id(p.b), key: p.key };
     case 'build':     return { o: p.o, key: p.key, tx: p.tx, ty: p.ty, w: _ids(p.w) };
@@ -113,6 +112,7 @@ function deserCmd(name, s, map) {
     case 'stop':      return { sel: es(s.sel) };
     case 'stance':    return { sel: es(s.sel), s: s.s };
     case 'ability':   return { u: e(s.u) };
+    case 'heroPath':  return { u: e(s.u), path: s.path };
     case 'train':     return { b: e(s.b), key: s.key };
     case 'upgrade':   return { b: e(s.b), key: s.key };
     case 'build':     return { o: s.o, key: s.key, tx: s.tx, ty: s.ty, w: es(s.w) };
@@ -183,7 +183,7 @@ export class Unit extends Entity {
     this.life = 0;              // seconds of borrowed time left (summoned only)
     // Heroes level up by felling foes. Level scales damage + max HP; sim-side and
     // seeded, so it reproduces in replays and (with serialize below) round-trips saves.
-    if (def.hero) { this.hero = true; this.level = 1; this.xp = 0; }
+    if (def.hero) { this.hero = true; this.level = 1; this.xp = 0; this.heroPath = null; }
     const f = owner === game.NEUTRAL ? { color: NEUTRAL_COLOR, glow: NEUTRAL_GLOW } : game.players[owner].faction;
     this.mesh = buildUnitMesh(def.model, f.color, f.glow, f.accent, f.glow2);
     this.mesh.position.copy(this.pos);
@@ -194,15 +194,25 @@ export class Unit extends Entity {
   effDmg(base) {
     let mult = this.owner < this.game.NEUTRAL ? this.player.dmgMult : 1;
     if (this.abilityBuff?.dmgMult) mult *= this.abilityBuff.dmgMult;
-    if (this.hero) mult *= 1 + (this.level - 1) * 0.14;   // +14% damage per level
+    if (this.hero) mult *= (1 + (this.level - 1) * 0.14) * heroBonus(this, 'damage', 1);   // +14% damage per level
     return Math.round(base * mult);
   }
 
-  // A hero fells a foe: award XP by the victim's weight (supply), and level up (to 5)
+  get ability() {
+    const ab = this.def.ability;
+    if (!ab || !this.heroPath) return ab;
+    return { ...ab,
+      cooldown: ab.cooldown * heroBonus(this, 'cooldown', 1),
+      radius: (ab.radius || 0) + heroBonus(this, 'radius'),
+      stunDur: (ab.stunDur || 0) + heroBonus(this, 'stun'),
+    };
+  }
+
+  // An allied kill near a hero awards XP by the victim's supply, and levels up (to 5)
   // when the threshold is crossed — each level lifts max HP (and heals to match) and,
   // via effDmg, damage. Pure sim: identical across every client and replay.
   gainHeroXp(victim) {
-    if (!this.hero || this.dead || this.level >= HERO_MAX_LEVEL) return;
+    if (!this.hero || this.dead || this.level >= HERO_MAX_LEVEL || victim.summoned) return;
     this.xp += Math.max(1, victim.def.supply || (victim.def.boss ? 20 : 1));
     while (this.level < HERO_MAX_LEVEL && this.xp >= HERO_XP[this.level]) {
       this.level++;
@@ -217,9 +227,10 @@ export class Unit extends Entity {
         this.game.addEffect(this.pos.x, this.pos.z, this.radius * 2.4, glowMat(0xffe08a, 2.2));
       }
     }
+    this.game.emit('hero-rank', this);
   }
   effArmor() {
-    return this.def.armor + (this.owner < this.game.NEUTRAL ? this.player.armorAdd : 0) + (this.abilityBuff?.armorAdd || 0);
+    return this.def.armor + heroBonus(this, 'armor') + (this.owner < this.game.NEUTRAL ? this.player.armorAdd : 0) + (this.abilityBuff?.armorAdd || 0);
   }
   effSpeed() { return this.def.speed * (this.abilityBuff?.spdMult ?? 1); }
 
@@ -727,8 +738,13 @@ export class Unit extends Entity {
     const s = this.game.stats;
     if (this.owner === 0) s.lost++;
     else if (attacker && attacker.owner === 0) s.killed++;
-    // a hero killer earns experience from the fallen
-    if (attacker && attacker.hero && attacker.owner !== this.owner) attacker.gainHeroXp(this);
+    // Nearby allied heroes share experience; summoned victims cannot be farmed for XP.
+    if (attacker && attacker.owner !== this.owner && !this.summoned) {
+      for (const hero of this.game.units) {
+        if (!hero.hero || hero.dead || hero.owner !== attacker.owner) continue;
+        if (hero === attacker || hero.distTo(this) <= 22) hero.gainHeroXp(this);
+      }
+    }
     this.game.removeUnit(this, attacker);
     Sound.death();
   }
@@ -1544,7 +1560,7 @@ export class Game {
 
   // ---------- active abilities ----------
   useAbility(unit) {
-    const ab = unit.def.ability;
+    const ab = unit.ability;
     if (!ab || unit.abilityCd > 0 || unit.dead) return false;
     unit.abilityCd = ab.cooldown;
     const gy = this.map.heightAt(unit.pos.x, unit.pos.z);
@@ -1696,10 +1712,21 @@ export class Game {
         break;
       }
     }
+    if (unit.heroPath) unit.hp = Math.min(unit.maxHp, unit.hp + heroBonus(unit, 'heal'));
     if (visible && unit.owner < this.NEUTRAL) {
       this.castEffects.burst(this.players[unit.owner].faction, unit.pos.x, gy, unit.pos.z,
         ab.radius || 2.4, unit.hero || ab.type === 'summon');
     }
+    return true;
+  }
+
+  chooseHeroPath(unit, pathId) {
+    if (!unit?.hero || unit.dead || unit.level < 3 || unit.heroPath) return false;
+    const path = HERO_PATHS[unit.key]?.find(p => p.id === pathId);
+    if (!path) return false;
+    unit.heroPath = path.id;
+    this.emit('hero-rank', unit);
+    if (unit.owner === this.localPlayer) this.emit('toast', `★ ${unit.def.name} · ${path.name}`);
     return true;
   }
 
@@ -2019,7 +2046,7 @@ export class Game {
         x: +u.pos.x.toFixed(2), z: +u.pos.z.toFixed(2), hp: Math.round(u.hp),
         cy: u.carry || 0, ct: u.carryType || null, leash: u.leash || null,
         st: u.stance !== 'aggressive' ? u.stance : undefined,
-        lv: u.hero ? u.level : undefined, xp: u.hero ? u.xp : undefined,
+        lv: u.hero ? u.level : undefined, xp: u.hero ? u.xp : undefined, hpPath: u.heroPath || undefined,
         raider: u.raider || undefined,
         sm: u.summoned ? 1 : undefined, life: u.summoned ? +u.life.toFixed(2) : undefined })),
       buildings: this.buildings.filter(b => !b.dead).map(b => ({ o: b.owner, k: b.key, tx: b.tx, ty: b.ty,
@@ -2058,9 +2085,12 @@ export class Game {
       const hpMult = this.players[us.o]?.hpMult || 1;   // honor researched HP upgrades
       const u = new Unit(this, us.o, { ...def, hp: Math.round(def.hp * hpMult) }, us.k, us.x, us.z);
       // restore hero rank first so max HP reflects its level, then clamp current HP
-      if (u.hero && us.lv > 1) {
-        u.level = us.lv; u.xp = us.xp || 0;
-        u.maxHp = Math.round(u.maxHp * Math.pow(1.15, us.lv - 1));
+      if (u.hero) {
+        u.level = Math.max(1, Math.min(HERO_MAX_LEVEL, us.lv || 1));
+        u.xp = us.xp || 0;
+        // Match the live per-level rounding exactly.
+        for (let level = 1; level < u.level; level++) u.maxHp = Math.round(u.maxHp * 1.15);
+        if (u.level >= 3 && HERO_PATHS[u.key]?.some(p => p.id === us.hpPath)) u.heroPath = us.hpPath;
       }
       u.hp = Math.min(u.maxHp, us.hp);
       u.leash = us.leash || null;
@@ -2134,7 +2164,7 @@ export class Game {
   // the seeded RNG + recorded player inputs. During playback cmd() is inert; the
   // Replay driver calls runCmd() with rehydrated refs instead.
   cmd(name, refs) {
-    if (this.replayMode) return null;
+    if (this.replayMode || this.opening) return null;
     // Networked match: don't run the command now — hand it to the lockstep session,
     // which schedules it to execute on a future turn simultaneously on every client.
     if (this.net) { this.net.submit({ n: name, p: serCmd(name, refs) }); return null; }
@@ -2154,6 +2184,7 @@ export class Game {
       case 'stop':      for (const u of p.sel) u.stop(); return;
       case 'stance':    for (const u of p.sel) u.setStance(p.s); return;
       case 'ability':   return p.u ? this.useAbility(p.u) : null;
+      case 'heroPath':  return this.chooseHeroPath(p.u, p.path);
       case 'train':     return p.b ? this.queueTrain(p.b, p.key) : null;
       case 'upgrade':   return p.b ? this.queueUpgrade(p.b, p.key) : null;
       case 'build':     return this.placeBuilding(p.o, p.key, p.tx, p.ty, p.w);

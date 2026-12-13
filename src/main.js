@@ -1,4 +1,5 @@
 // Entry point: main menu, faction selection, game lifecycle and loop.
+import { factionPortraits } from './portraits.js';
 import { FACTIONS } from './data.js';
 import { BIOMES, MAP_SIZES } from './terrain.js';
 import { Game } from './game.js';
@@ -116,7 +117,7 @@ function showCampaign() {
   document.getElementById('camp-list').innerHTML = MISSIONS.map(m => {
     const unlocked = missionUnlocked(m.id), complete = !!prog[m.id];
     const state = complete ? '✦' : unlocked ? '▸' : '🔒';
-    return `<button class="camp-mission ${unlocked ? '' : 'locked'} ${complete ? 'done' : ''}" data-id="${m.id}" ${unlocked ? '' : 'disabled'}>
+    return `<button style="--faction-color:${FACTIONS[m.faction].colorCss}" class="camp-mission ${unlocked ? '' : 'locked'} ${complete ? 'done' : ''}" data-id="${m.id}" ${unlocked ? '' : 'disabled'}>
       <span class="camp-act">Act ${m.act}</span>
       <span class="camp-name">${state} ${m.name}</span>
       <span class="camp-obj">${m.objective}</span></button>`;
@@ -191,12 +192,15 @@ function refreshContinue() {
 function buildMenu() {
   const wrap = document.getElementById('faction-cards');
   wrap.innerHTML = '';
+  const portraits = factionPortraits(Object.values(FACTIONS));
   for (const f of Object.values(FACTIONS)) {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.style.setProperty('--faction-color', f.colorCss);
     card.className = 'fcard ' + f.key;
-    card.innerHTML = `<h2 style="color:${f.colorCss}">${f.name}</h2><p>${f.desc}</p>
+    card.innerHTML = `<div class="faction-portrait"><img src="${portraits[f.key]}" alt="" /></div><div class="faction-copy"><h2 style="color:${f.colorCss}">${f.name}</h2><p>${f.desc}</p>
       <div class="traits">${TRAITS[f.key]}</div>
-      <div class="rite"><strong style="color:${f.colorCss}">G · ${f.rite.name}</strong> ${f.rite.text}</div>`;
+      <div class="rite"><strong style="color:${f.colorCss}">G · ${f.rite.name}</strong> ${f.rite.text}</div><div class="faction-enter">Lead the ${f.key === 'covenant' ? 'Covenant' : f.key === 'watchers' ? 'Remnant' : 'Clans'} <span aria-hidden="true">&gt;</span></div></div>`;
     card.onclick = () => { Sound.click(); startGame(f.key); };
     wrap.appendChild(card);
   }
@@ -1007,7 +1011,7 @@ function startGameNow(playerFactionKey, enemyKey, loadData, biome) {
 
   if (loading) { controls.intro = 0; ui.hideIntroCard(); ui.toast(`Campaign restored — ${game.map.biome.name}.`); }
   else if (game.mode === 'campaign') {
-    ui.showIntroCard(FACTIONS[playerFactionKey]);
+    controls.startChapter(mission);
     ui.toast(`Act ${mission.act} — ${mission.name}`);
     ui.toast(`⚑ Objective: ${mission.objective}`);
   }
@@ -1037,12 +1041,12 @@ function startGameNow(playerFactionKey, enemyKey, loadData, biome) {
       if (slowFrames > 25) game.setLowQuality();
     }
     // silent autosave on a steady cadence so Continue always resumes the latest
-    if (!game.paused && !game.over) {
+    if (!game.paused && !game.opening && !game.over) {
       autosaveT -= dt;
       if (autosaveT <= 0) { autosaveT = AUTOSAVE_SECONDS; saveGame(true); }
     }
     // fixed-timestep simulation (pause freezes only the sim, not camera/HUD)
-    if (!game.paused) {
+    if (!game.paused && !game.opening) {
       acc += Math.min(MAX_FRAME, rawDt);
       let steps = 0;
       while (acc >= SIM_DT && steps < MAX_STEPS) {
@@ -1053,7 +1057,7 @@ function startGameNow(playerFactionKey, enemyKey, loadData, biome) {
       if (steps >= MAX_STEPS) acc = 0;   // drop backlog rather than spiral
     }
     Music.setIntensity(game.paused || game.over ? 0 : game.combatHeat);  // score swells with battle
-    controls.updateCamera(dt);           // camera + HUD stay responsive while paused
+    controls.updateCamera(game.opening ? rawDt : dt); // openings keep wall-clock duration on slow devices
     ui.update(dt);
     game.render();
   };
@@ -1092,6 +1096,8 @@ function returnToMenu() {
   const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
   const dlg = document.getElementById('dialogue'); if (dlg) dlg.classList.remove('show');
   const ic = document.getElementById('introcard'); ic.style.display = 'none'; ic.classList.remove('show');
+  document.getElementById('chapter-opening').hidden = true;
+  document.getElementById('app').classList.remove('chapter-playing');
   document.getElementById('toasts').innerHTML = '';
   const ov = document.getElementById('overlay');
   ov.getContext('2d').clearRect(0, 0, ov.width, ov.height);

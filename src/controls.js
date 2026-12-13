@@ -1,3 +1,4 @@
+import { CHAPTER_DURATION } from './chapters.js';
 // Camera rig + mouse/keyboard input: selection, drag-box, right-click orders,
 // attack-move, control groups, building placement ghost.
 import * as THREE from 'three';
@@ -249,10 +250,30 @@ export class Controls {
     this.game.emit('selection');
   }
 
-  skipIntro() { if (this.intro > 0) { this.intro = 0; this.ui?.hideIntroCard?.(); } }
+  startChapter(mission) {
+    this.intro = 0;
+    this.game.opening = true;
+    this.chapter = { time: 0, reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches };
+    this.ui.showChapter(mission, () => this.skipIntro());
+    this.updateCamera(0);
+  }
+
+  skipIntro() {
+    if (this.chapter) {
+      this.chapter = null;
+      this.game.opening = false;
+      this.ui.hideChapter();
+      const p = this.game.playerMain.pos;
+      this.focusT.set(p.x, 0, p.z + 3);
+      this.distT = 36; this.yawT = Math.PI * 0.25;
+      this.keys = {};
+    }
+    if (this.intro > 0) { this.intro = 0; this.ui?.hideIntroCard?.(); }
+  }
 
   onKeyDown(e) {
     const k = e.key.toLowerCase();
+    if (this.chapter) { e.preventDefault(); this.skipIntro(); return; }
     if (e.target.tagName === 'INPUT') return;   // typing in chat/lobby — don't drive the camera or hotkeys
     this.keys[k] = true;
     this.skipIntro();
@@ -581,8 +602,22 @@ export class Controls {
       this.yawT += dt * 0.18;            // slow drift around the scene
     }
     // ---- opening flyover: scripted, input-locked, skippable ----
-    const inputLocked = this.intro > 0;
-    if (inputLocked) {
+    let chapterPitch = null;
+    if (this.chapter) {
+      const shot = this.chapter;
+      if (!this.game.paused) shot.time += dt;
+      const t = Math.min(1, shot.time / CHAPTER_DURATION);
+      this.ui.updateChapter(t);
+      const eased = t * t * (3 - 2 * t), p = this.game.playerMain.pos;
+      this.focus.set(p.x, 0, p.z);
+      this.focusT.copy(this.focus);
+      this.dist = this.distT = shot.reduced ? 32 : 25 + 14 * eased;
+      this.yaw = this.yawT = shot.reduced ? 0.7 : -0.3 + eased * 1.15;
+      chapterPitch = shot.reduced ? 0.8 : 0.5 + eased * 0.4;
+      if (t >= 1) this.skipIntro();
+    }
+    const inputLocked = this.intro > 0 || !!this.chapter;
+    if (this.intro > 0) {
       this.intro -= dt;
       this.yawT -= dt * 0.12;            // gentle sweep as we descend
       if (this.intro <= 0) this.ui?.hideIntroCard?.();
@@ -624,7 +659,7 @@ export class Controls {
     this.dist += (this.distT - this.dist) * (1 - Math.exp(-dt * (inputLocked ? 1.8 : 7)));
     this.yaw += (this.yawT - this.yaw) * (1 - Math.exp(-dt * (inputLocked ? 2.0 : 10)));
     const cam = this.game.camera;
-    const pitch = 0.9 + (this.dist - 16) / 64 * 0.25; // steeper when zoomed out
+    const pitch = chapterPitch ?? 0.9 + (this.dist - 16) / 64 * 0.25; // steeper when zoomed out
     const fy = this.game.map.heightAt(this.focus.x, this.focus.z);
     // impact shake (giant footfalls, collapses) — decays in game.update
     const sh = this.game.shake || 0;
