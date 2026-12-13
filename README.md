@@ -26,6 +26,24 @@ Each faction is genuinely asymmetric — different units, buildings, upgrade tre
 | **The Watcher Remnant** | Disciples of the fallen Watchers | Elite units and forbidden tech |
 | **The Nephilim Clans** | Giant-blooded raiders | Brutal melee and base-breaking |
 
+## Faction rites
+
+Press **G** or select your main hall. Every rite grants 60 grain, 35 favor and 35% faster gathering for 10 seconds. Rites recharge in 50 seconds.
+
+| Faction | Rite | Additional effect |
+| --- | --- | --- |
+| Covenant | Stone Oath | Restores up to 80 HP to each completed building |
+| Watchers | Read the Stars | Grants 15 Forbidden Knowledge |
+| Nephilim | War Drums | Trains units 50% faster for 10 seconds. Research speed stays unchanged. |
+
+## The Chronicle of the Fields
+
+The campaign has seven acts. A completed Act V unlocks **Salt on the Tablets**. Defend the Watcher Archive and finish Elder Script within seven minutes. Each wave you defeat returns a tablet worth 15 knowledge.
+
+In **The Last Dry Hill**, the Nephilim have 150 seconds to prepare for the Titan. Its death starts a 45-second countdown to Leviathan. Keep the Clan Hearth standing through both fights.
+
+Replays record the campaign mission ID. Use the same game build for recording and playback because AI and simulation changes can affect older recordings.
+
 ## Features
 
 - **Asymmetric 3-faction design** — unique rosters, buildings, and balance per faction
@@ -48,6 +66,7 @@ Each faction is genuinely asymmetric — different units, buildings, upgrade tre
 | **WASD**, **arrow keys**, or **screen edge** | Pan the camera |
 | **Z / C** or **middle-drag** | Rotate the camera |
 | **Mouse wheel** | Zoom |
+| **G** | Invoke your faction rite |
 | **Q** | Cast all ready abilities in the selection |
 | **Click or tap an ability** | Cast just that skill with every ready unit. The button shows how many are ready or the next cooldown. |
 | **F** | Attack-move |

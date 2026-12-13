@@ -27,6 +27,7 @@ const B = (o) => Object.assign({
 export const FACTIONS = {
   covenant: {
     key: 'covenant',
+    rite: { name: 'Stone Oath', icon: '⛨', repair: 80, text: 'Repair completed buildings by 80 HP.' },
     name: 'The Covenant Cities',
     color: 0xe8b33a, colorCss: '#e8b33a',
     glow: 0xffd56e,
@@ -143,6 +144,7 @@ export const FACTIONS = {
 
   watchers: {
     key: 'watchers',
+    rite: { name: 'Read the Stars', icon: '✦', knowledge: 15, text: 'Gain 15 Forbidden Knowledge.' },
     name: 'The Watcher Remnant',
     color: 0x9a5cff, colorCss: '#9a5cff',
     glow: 0xc08bff,
@@ -247,6 +249,7 @@ export const FACTIONS = {
 
   nephilim: {
     key: 'nephilim',
+    rite: { name: 'War Drums', icon: '♜', training: 1.5, text: 'Train units 50% faster for 10 seconds.' },
     name: 'The Nephilim Clans',
     color: 0xe05533, colorCss: '#e05533',
     glow: 0xff7a4d,

@@ -321,10 +321,28 @@ export class AI {
   manageAbilities() {
     const g = this.game;
     for (const u of this.myArmy()) {
-      if (u.dead || !u.def.ability || u.abilityCd > 0) continue;
-      if (u.state !== 'attack' && u.state !== 'attackMove') continue;
-      if (g.rand() > 0.35) continue;   // 35% chance per AI think cycle to fire
-      g.useAbility(u);
+      const ab = u.def.ability;
+      if (!ab || u.abilityCd > 0 || u.stunDur > 0) continue;
+      if (ab.type === 'heal') {
+        // Medics can work between battles. Recheck wounds after each cast so
+        // several guards do not all spend their cooldown on one small injury.
+        const wounded = e => !e.dead && e.owner === this.owner && e.hp < e.maxHp &&
+          (e !== u || ab.selfToo) && u.distTo(e) <= ab.radius + (e.isBuilding ? e.radius : 0);
+        if (g.units.some(wounded) || (ab.repair && g.buildings.some(wounded))) g.useAbility(u);
+        continue;
+      }
+      const target = u.target;
+      if (u.state !== 'attack' || !target || target.dead || !this.isEnemy(target.owner)) continue;
+      const distance = u.distTo(target);
+      if (ab.type === 'aoe_strike') {
+        if (distance - target.radius > ab.radius) continue;
+      } else if (ab.type === 'multi_shot') {
+        if (distance > u.def.attack.range + 3) continue;
+      } else if (distance > u.attackRange(target) + 2) continue;
+      if (ab.type === 'target_debuff' && target.abilityDebuffDur > 0) continue;
+      if (ab.type === 'aoe_friendly' && u.abilityActiveDur > 0) continue;
+      // Easy opponents still hesitate. Normal and hard act on the first opening.
+      if (g.difficulty !== 'easy' || g.rand() < 0.35) g.useAbility(u);
     }
   }
 

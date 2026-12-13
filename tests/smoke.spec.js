@@ -367,7 +367,7 @@ test.describe('touch controls', () => {
   });
 });
 
-test('campaign: every mission boots, scripts beats, tracks objectives, and can be won', async ({ page }) => {
+test('campaign: original missions run story beats, track objectives and allow victory', async ({ page }) => {
   await startMatch(page);
   // fire the first beat of each mission, then satisfy its win condition
   for (const [id, secs] of [['m1', 80], ['m2', 5], ['m3', 95], ['m4', 12], ['m5', 65]]) {
@@ -392,7 +392,7 @@ test('campaign progression: the menu gates missions in order', async ({ page }) 
   await page.click('#btn-campaign');
   await page.waitForSelector('#campaign.show .camp-mission', { timeout: 5_000 });
   const rows = page.locator('#camp-list .camp-mission');
-  expect(await rows.count()).toBe(5);                              // all five acts listed
+  expect(await rows.count()).toBe(7);                              // all seven acts listed
   await expect(rows.nth(0)).not.toHaveClass(/locked/);             // Act I open from the start
   await expect(rows.nth(1)).toHaveClass(/locked/);                 // Act II gated until I is won
   expect(await rows.nth(1).isDisabled()).toBe(true);
@@ -532,4 +532,101 @@ test('stances: a selected fighter cycles aggressive → defensive → hold', asy
     return [a, b, c, !!u.anchor];
   });
   expect(cycled.slice(0, 3)).toEqual(['defensive', 'hold', 'aggressive']);
+});
+
+test('Salt on the Tablets requires Elder Script, expires, and replays the scripted waves', async ({ page }) => {
+  test.slow();
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    window.__campaignCheck('m6', 101, false);
+    const g = window.__game;
+    const seats = g.numPlayers, foes = g.units.filter(u => u.raider).length;
+    const replay = JSON.parse(JSON.stringify(g.exportReplay()));
+    const knowledge = g.me.resources.knowledge;
+    g.cmd('empower', { o: 0 });
+    const gain = g.me.resources.knowledge - knowledge;
+    g.finishUpgrade(0, 'wat_script');
+    g.updateCampaign();
+    const early = g.over;
+    const beforeTablet = g.me.resources.knowledge;
+    for (const u of [...g.units]) if (u.raider) u.die(g.playerMain);
+    g.updateCampaign();
+    g.updateCampaign();
+    const tablet = g.me.resources.knowledge - beforeTablet;
+    g.finishUpgrade(0, 'wat_script2');
+    g.updateCampaign();
+    const won = g.over && g.winner === 0;
+    const { desync } = window.__runReplaySync(replay);
+    const copy = window.__game;
+    const repeated = copy.units.filter(u => u.raider).length;
+    copy.time = 420;
+    copy.updateCampaign();
+    return { seats, foes, gain, tablet, early, won, desync, repeated, lost: copy.over && copy.winner === 1 };
+  });
+  expect(result).toEqual({ seats: 1, foes: 3, gain: 15, tablet: 15, early: false, won: true, desync: false, repeated: 3, lost: true });
+});
+
+test('The Last Dry Hill gives a single 45-second respite and requires both kills', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    window.__campaignCheck('m7', 1, false);
+    const g = window.__game, hall = g.playerMain;
+    g.cmd('empower', { o: 0 });
+    hall.trainQueue.push({ t: 0, total: 10, key: 'thrall' });
+    hall.update(1);
+    const training = hall.trainQueue[0].t;
+    hall.trainQueue[0].upgrade = true;
+    hall.update(1);
+    const research = hall.trainQueue[0].t - training;
+    g.time = 150; g.updateCampaign();
+    g._camp.titan.die(hall); g.updateCampaign();
+    g.time = 194.9; g.updateCampaign();
+    const regroup = !g.over && !g._camp.wyrm && g.objective.includes('Regroup');
+    g.time = 195; g.updateCampaign(); g.updateCampaign();
+    const count = g.units.filter(u => u.key === 'leviathan').length;
+    g._camp.wyrm.die(hall); g.updateCampaign();
+    return { training, research, regroup, count, won: g.over && g.winner === 0 };
+  });
+  expect(result).toEqual({ training: 1.5, research: 1, regroup: true, count: 1, won: true });
+});
+
+test('Covenant repairs, AI triage and engagement range respect cooldowns', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    window.__campaignCheck('m2', 1, false);
+    const g = window.__game, h = g.playerMain, ai = g.ai;
+    h.hp -= 100;
+    g.cmd('empower', { o: 0 }); g.cmd('empower', { o: 0 });
+    const missing = h.maxHp - h.hp;
+    const saved = g.serialize().players[0];
+    ai.owner = 0;
+    const guard = g.spawnUnit(0, 'temple_guard', h.pos.x + 3, h.pos.z);
+    const backup = g.spawnUnit(0, 'temple_guard', h.pos.x + 4, h.pos.z);
+    ai.manageAbilities();
+    const healed = h.hp === h.maxHp;
+    ai.owner = 1;
+    const giant = g.spawnUnit(1, 'giant', h.pos.x + 60, h.pos.z);
+    giant.orderAttack(h);
+    ai.manageAbilities();
+    const held = giant.abilityCd === 0;
+    giant.pos.x = h.pos.x + h.radius + 1;
+    ai.manageAbilities();
+    const fired = giant.abilityCd > 0;
+    return { missing, saved: [saved.empowerCd, saved.gatherBoostT], held, fired,
+      healed, casts: [guard, backup].filter(u => u.abilityCd > 0).length,
+      visible: g.castEffects.pools.has('covenant') };
+  });
+  expect(result).toEqual({ missing: 20, saved: [50, 10], held: true, fired: true, healed: true, casts: 1, visible: true });
+});
+
+test('existing campaign progress opens Act VI and keeps the finale locked', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sotw_settings_v1', JSON.stringify({
+    campaign: { m1: true, m2: true, m3: true, m4: true, m5: true },
+  })));
+  await page.goto('/');
+  await page.click('#btn-campaign');
+  await expect(page.locator('#camp-head')).toContainText('5/7');
+  await expect(page.locator('[data-id=m7]')).toBeDisabled();
+  await page.click('[data-id=m6]');
+  await expect(page.locator('#brief-text')).toContainText('Elder Script');
 });

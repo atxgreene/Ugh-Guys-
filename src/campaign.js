@@ -1,4 +1,4 @@
-// The Chronicle of the Fields — a five-mission story campaign.
+// The Chronicle of the Fields — a seven-mission story campaign.
 //
 // Missions are DATA: a fixed map (faction/biome/mood/seed), a briefing, an objective,
 // an onStart hook that scripts the opening, timed story beats (dialogue + reinforcements
@@ -14,6 +14,20 @@ import { Sound } from './audio.js';
 
 const scratch = (g) => g._camp;
 
+function muster(g, keys) {
+  const { x, z } = g.playerMain.pos;
+  keys.forEach((key, i) => g.spawnUnit(0, key, x + g.playerMain.radius + 2, z + i * 2));
+  g.recalcSupply();
+}
+
+function sendKeeper(g, key, offset, strength) {
+  const bp = g.map.basePlayer;
+  const boss = g.spawnRaider(key, bp.x + 20, bp.y + offset, strength);
+  g.emit('ping', boss.pos.x, boss.pos.z);
+  g.emit('toast', `${boss.def.name} marches on the Hearth!`);
+  return boss;
+}
+
 export const MISSIONS = [
   {
     id: 'm1', act: 'I', name: 'The Shepherd’s Plea',
@@ -22,7 +36,7 @@ export const MISSIONS = [
       'Raise a foothold on the river and drive them back into the wilds.',
     objective: 'Build a barracks, then destroy the raiding band.',
     onStart(g) {
-      scratch(g).raidersLeft = 0; scratch(g).raidersDone = false;
+      scratch(g).raidersDone = false;
       g.dialog('parker', 'Parker · Shepherd of the Fields',
         '“Oh, thank heaven you’ve come. Build yourself a proper hall — barracks first — and I’ll point you at the brutes.”');
     },
@@ -30,16 +44,16 @@ export const MISSIONS = [
       { at: 70, do(g) {
         g.dialog('parker', 'Parker · Shepherd of the Fields', '“There — they’re massing past the reeds. Send your spearmen, quickly!”');
         const bp = g.map.basePlayer;
-        for (let i = 0; i < 6; i++) scratch(g).raidersLeft += g.spawnRaider('landonian', bp.x + 26, bp.y + 8, 0.85) ? 1 : 0;
+        for (let i = 0; i < 6; i++) g.spawnRaider('landonian', bp.x + 26, bp.y + 8, 0.85);
         scratch(g).raidersDone = true;
       } },
       { at: 74, do(g) { g.emit('toast', '⚔ A raiding band approaches from the east. Break it.'); } },
     ],
     objectiveText(g) {
-      const left = g.units.filter(u => u.owner === g.NEUTRAL && !u.dead && u.def.attack).length;
+      const left = g.units.filter(u => u.raider && !u.dead).length;
       return scratch(g).raidersDone ? `Destroy the raiders — ${left} remain` : 'Build a barracks and train soldiers';
     },
-    win(g) { return scratch(g).raidersDone && g.units.filter(u => u.owner === g.NEUTRAL && !u.dead && u.def.attack).length === 0; },
+    win(g) { return scratch(g).raidersDone && !g.units.some(u => u.raider && !u.dead); },
   },
 
   {
@@ -137,6 +151,86 @@ export const MISSIONS = [
       return `Survive the Flood — ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} remain (wave ${scratch(g).waves || 0})`;
     },
     win(g) { return g.time >= 360; },
+  },
+  {
+    id: 'm6', act: 'VI', name: 'Salt on the Tablets',
+    faction: 'watchers', biome: 'drowned_delta', mood: 'dawn', mapSize: 'standard', seed: 71006,
+    brief: 'The water recedes. Parker finds clay tablets in the roots of a drowned cedar. Each hour the salt eats another line. ' +
+      'Build an Obsidian Gate and a Forbidden Archive. Research Burning Script, then Elder Script. Mine bronze and use Read the Stars (G). Each defeated wave yields a tablet worth 15 knowledge.',
+    objective: 'Finish Elder Script before the tablets dissolve in seven minutes.',
+    onStart(g) {
+      scratch(g).bands = [];
+      g.me.resources.knowledge += 25;
+      g.me.resources.bronze += 100;
+      muster(g, ['starmetal', 'adept']);
+    },
+    beats: [
+      { at: 4, do(g) { g.dialog('parker', 'Parker · Keeper of the tablets',
+        '“There’s a name under the salt. Every time I read it aloud, something answers from the mud.”'); } },
+      ...[100, 195, 300].map((at, i) => ({ at, do(g) {
+        const bp = g.map.basePlayer;
+        const band = Array.from({ length: 3 + 2 * i }, (_, j) =>
+          g.spawnRaider('devourer', bp.x + 20, bp.y + j * 2 - 5, 0.7 + i * 0.15));
+        scratch(g).bands.push(band);
+        g.emit('toast', 'The drowned approach from the east. Guard the Archive!');
+      } })),
+    ],
+    update(g) {
+      const bands = scratch(g).bands;
+      for (let i = bands.length - 1; i >= 0; i--) {
+        if (bands[i].some(u => !u.dead)) continue;
+        bands.splice(i, 1);
+        g.me.resources.knowledge += 15;
+        g.emit('toast', 'Recovered a clay tablet · +15 Forbidden Knowledge');
+      }
+    },
+    objectiveText(g) {
+      const has = key => g.hasBuilding(0, key);
+      const step = has('archive') ? (g.me.upgrades.has('wat_script') ? 'Research Elder Script' : 'Research Burning Script')
+        : has('obsidian_gate') ? 'Build a Forbidden Archive' : 'Build an Obsidian Gate';
+      const left = Math.max(0, Math.ceil(420 - g.time));
+      return `${step} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} until the salt takes the tablets`;
+    },
+    lose(g) { return !g.playerMain || g.playerMain.dead || g.time >= 420; },
+    win(g) { return g.me.upgrades.has('wat_script2'); },
+  },
+
+  {
+    id: 'm7', act: 'VII', name: 'The Last Dry Hill',
+    faction: 'nephilim', biome: 'basalt_highland', mood: 'dusk', mapSize: 'standard', seed: 71007,
+    brief: 'The tablets name two keepers of the floodgate. The Titan walks first. When it falls, the clans have 45 seconds to regroup before Leviathan rises. ' +
+      'Build a Bone Pit and a War Lodge. Use War Drums (G) to train reinforcements and pull your fighters clear of the warning rings.',
+    objective: 'Slay the Titan and Leviathan. Keep the Clan Hearth standing.',
+    onStart(g) {
+      g.me.resources.timber += 150;
+      g.me.resources.grain += 200;
+      muster(g, ['champion', 'shaman']);
+    },
+    beats: [
+      { at: 5, do(g) { g.dialog('greene', 'Mr Greene · Keeper of the gate',
+        '“I hid their names for a reason. You’ve got until sundown to put a whole clan on that hill.”'); } },
+      { at: 150, do(g) {
+        scratch(g).titan = sendKeeper(g, 'nephil_titan', -6, 0.72);
+      } },
+    ],
+    update(g) {
+      const c = scratch(g);
+      if (!c.titan?.dead || c.wyrm) return;
+      if (c.riseAt == null) {
+        c.riseAt = g.time + 45;
+        g.dialog('parker', 'Parker · Shepherd of the Fields',
+          '“The ground’s gone quiet. Now listen to the river. Forty-five seconds, friends. Bring everyone home.”');
+      }
+      if (g.time >= c.riseAt) c.wyrm = sendKeeper(g, 'leviathan', 8, 1);
+    },
+    objectiveText(g) {
+      const c = scratch(g);
+      if (!c.titan) return `Muster the clans · Titan arrives in ${Math.ceil(150 - g.time)}s`;
+      if (c.titan.dead && !c.wyrm) return `Regroup · Leviathan rises in ${Math.ceil(c.riseAt - g.time)}s`;
+      const boss = c.wyrm || c.titan;
+      return `Slay ${c.wyrm ? 'Leviathan' : 'the Titan'} · ${Math.max(0, Math.ceil(100 * boss.hp / boss.maxHp))}% HP`;
+    },
+    win(g) { return !!scratch(g).wyrm?.dead; },
   },
 ];
 

@@ -77,3 +77,43 @@ export class ParticlePool {
 
   dispose() { this.geo.dispose(); this.points.material.dispose(); this.points.parent?.remove(this.points); }
 }
+
+// One reusable pool per active faction. Motion is purely cosmetic and never
+// consumes simulation RNG. Gold rises in columns, violet converges, embers fan out.
+export class CastEffects {
+  constructor(scene) {
+    this.scene = scene;
+    this.pools = new Map();
+  }
+
+  burst(faction, x, y, z, radius, major = false) {
+    const key = faction.key;
+    if (!this.pools.has(key)) {
+      this.pools.set(key, new ParticlePool(this.scene, {
+        capacity: 192, color: faction.glow, blending: THREE.AdditiveBlending,
+        gravity: key === 'nephilim' ? -11 : 0,
+      }));
+    }
+    const pool = this.pools.get(key);
+    const count = major ? 36 : 14;
+    const phase = Math.random() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const a = phase + 2 * Math.PI * i / count;
+      const dx = Math.cos(a), dz = Math.sin(a);
+      const t = 0.45 + Math.random() * 0.32;
+      const size = major ? 0.48 : 0.32;
+      if (key === 'watchers') {
+        pool.spawn(x + dx * radius, y + 0.4, z + dz * radius,
+          -dx * radius / t, 2 / t, -dz * radius / t, t, size, 1, 0.4);
+      } else if (key === 'nephilim') {
+        pool.spawn(x, y + 0.6, z, dx * radius / t, 5 * t, dz * radius / t, t, size, 1, 0.35);
+      } else {
+        pool.spawn(x + dx * radius * 0.7, y + 0.25, z + dz * radius * 0.7,
+          0, (i % 2 ? 2 : 4) / t, 0, t, size, 1, 0.45);
+      }
+    }
+  }
+
+  update(dt) { for (const pool of this.pools.values()) pool.update(dt); }
+  dispose() { for (const pool of this.pools.values()) pool.dispose(); }
+}

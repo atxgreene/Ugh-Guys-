@@ -260,7 +260,7 @@ export class Controls {
     if (k === 'f' && !this.placement) { if (this.selectedUnits().length) { this.attackMoveArm = true; this.patrolArm = false; } }
     if (k === 'r' && !this.placement) { if (this.selectedUnits().length) { this.patrolArm = true; this.attackMoveArm = false; } }
     if (k === 'x') { if (this.selectedUnits().length) this.game.cmd('stop', { sel: this.selectedUnits() }); this.attackMoveArm = false; this.patrolArm = false; }
-    if (k === 'g') { this.game.cmd('empower', { o: 0 }); this.ui.refreshPanel?.(); }
+    if (k === 'g') { this.game.cmd('empower', { o: this.game.localPlayer }); this.ui.refreshPanel?.(); }
     if (k === ' ') { this.jumpToAlert(); e.preventDefault(); }
     if (k === 'y') {   // cycle combat stance for the selected fighters
       const order = ['aggressive', 'defensive', 'hold'];

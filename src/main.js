@@ -195,7 +195,8 @@ function buildMenu() {
     const card = document.createElement('div');
     card.className = 'fcard ' + f.key;
     card.innerHTML = `<h2 style="color:${f.colorCss}">${f.name}</h2><p>${f.desc}</p>
-      <div class="traits">${TRAITS[f.key]}</div>`;
+      <div class="traits">${TRAITS[f.key]}</div>
+      <div class="rite"><strong style="color:${f.colorCss}">G · ${f.rite.name}</strong> ${f.rite.text}</div>`;
     card.onclick = () => { Sound.click(); startGame(f.key); };
     wrap.appendChild(card);
   }
@@ -305,7 +306,7 @@ function buildMenu() {
   // Records: achievements + bests
   const rec = document.getElementById('btn-records');
   if (rec) rec.onclick = () => { Sound.click(); showRecords(); };
-  // Campaign: the five-mission story arc
+  // Campaign: the Chronicle story arc
   const camp = document.getElementById('btn-campaign');
   if (camp) camp.onclick = () => { Sound.click(); showCampaign(); };
   refreshContinue();
@@ -367,7 +368,7 @@ function startReplay(rep) {
   const container = document.getElementById('game-container');
   const game = new Game(container, h.pf, h.ef, { seed: h.seed, biome: h.biomeKey,
     timeOfDay: h.timeOfDay, mapSize: h.mapSize, difficulty: h.difficulty, replay: true,
-    factions: h.factions, mode: h.mode });   // FFA replays rebuild every seat (absent in old files → 1v1)
+    factions: h.factions, mode: h.mode, mission: missionById(h.missionId) });   // FFA replays rebuild every seat (absent in old files → 1v1)
   const ui = new UI(game, returnToMenu);
   const controls = new Controls(game, ui);
   ui.controls = controls; game.controls = controls;
@@ -1310,7 +1311,7 @@ window.__runReplaySync = (rep) => {
   const container = document.getElementById('game-container');
   const game = new Game(container, h.pf, h.ef, { seed: h.seed, biome: h.biomeKey,
     timeOfDay: h.timeOfDay, mapSize: h.mapSize, difficulty: h.difficulty, replay: true,
-    factions: h.factions, mode: h.mode });   // FFA replays rebuild every seat (absent in old files → 1v1)
+    factions: h.factions, mode: h.mode, mission: missionById(h.missionId) });   // FFA replays rebuild every seat (absent in old files → 1v1)
   spawnAIs(game);              // the AIs re-run deterministically from the seed
   if (game.qualityMode !== 'auto') game.setQualityMode(game.qualityMode);
   window.__game = game; window.__controls = null;
@@ -1602,7 +1603,7 @@ window.__campaignCheck = (id, seconds = 20, forceWin = false) => {
   const g = new Game(document.getElementById('game-container'), m.faction, m.enemy || 'watchers',
     { seed: m.seed, biome: m.biome, timeOfDay: m.mood, mapSize: m.mapSize, mode: 'campaign', mission: m, factions });
   let dialogues = 0; g.on('dialogue', () => dialogues++);   // count from here (onStart already ran)
-  g.ais = m.enemy ? [new AI(g, 1)] : []; g.ai = g.ais[0] || null;
+  spawnAIs(g);
   window.__game = g; window.__controls = null;
   current = { game: g, ai: g.ai, controls: null, ui: null, raf: 0 };
   const ticks = Math.round(seconds * SIM_HZ);
@@ -1616,7 +1617,7 @@ window.__campaignCheck = (id, seconds = 20, forceWin = false) => {
   };
   if (forceWin && !g.over) {
     // satisfy each mission's win condition, then step to let updateCampaign end it
-    if (id === 'm1') g.units.forEach(u => { if (u.owner === g.NEUTRAL && u.def.attack) u.dead = true; });
+    if (id === 'm1') g.units.forEach(u => { if (u.raider) u.dead = true; });
     else if (id === 'm2') g.buildings.forEach(b => { if (b.owner === 1 && b.def.main) b.dead = true; });
     else if (id === 'm3') g.slainBosses.push('scott');
     else if (id === 'm4') g.greeneRazed = true;

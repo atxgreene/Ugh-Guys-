@@ -12,7 +12,7 @@ import { FACTIONS, UPGRADES, NEUTRALS, MONSTERS, SCOTT, RESOURCE_NODES, START_RE
 import { makeRng } from './rng.js';
 import { buildUnitMesh, buildBuildingMesh, buildResourceNode, glowMat, tickGlowMats, buildScaffold, buildFireCluster, buildDoodad } from './models.js';
 import { waterNormalMap } from './textures.js';
-import { ParticlePool } from './fx.js';
+import { ParticlePool, CastEffects } from './fx.js';
 import { Sound } from './audio.js';
 import { Settings } from './settings.js';
 
@@ -383,7 +383,7 @@ export class Unit extends Entity {
     let best = null, bestScore = -Infinity;
     for (const e of this.game.allCombatants()) {
       if (e.dead || e.owner === this.owner) continue;
-      if (this.owner !== this.game.NEUTRAL && e.owner === this.game.NEUTRAL && this.state !== 'attackMove') continue; // don't auto-aggro neutrals
+      if (this.owner !== this.game.NEUTRAL && e.owner === this.game.NEUTRAL && !e.raider && this.state !== 'attackMove') continue; // don't auto-aggro neutrals
       if (this.owner === this.game.NEUTRAL && e.owner === this.game.NEUTRAL) continue;
       if (e.isBuilding && !e.complete) continue;
       const d = this.distTo(e) - e.radius;
@@ -843,10 +843,12 @@ export class Building extends Entity {
           this.pos.z + (Math.random() - 0.5) * this.radius * 1.5, 0, 0.5, 0, 0.5, 0.16, 1.0);
       }
     }
+    const p = this.game.players[this.owner];
     // production
     if (this.trainQueue.length) {
       const job = this.trainQueue[0];
-      job.t += dt;
+      const training = !job.upgrade && p.gatherBoostT > 0 ? p.faction.rite?.training : 1;
+      job.t += dt * (training || 1);
       if (job.t >= job.total) {
         this.trainQueue.shift();
         if (job.upgrade) this.game.finishUpgrade(this.owner, job.key);
@@ -854,7 +856,6 @@ export class Building extends Entity {
       }
     }
     // favor / knowledge trickle
-    const p = this.game.players[this.owner];
     if (this.def.favorRate) p.resources.favor += this.def.favorRate * dt / 60;
     if (this.def.knowledgeRate) p.resources.knowledge += this.def.knowledgeRate * dt / 60;
     // tower attack
@@ -863,7 +864,7 @@ export class Building extends Entity {
       if (this.cooldown <= 0) {
         let best = null, bd = this.def.attack.range + this.radius;
         for (const e of this.game.allCombatants()) {
-          if (e.dead || e.owner === this.owner || e.owner === this.game.NEUTRAL || e.isBuilding) continue;
+          if (e.dead || e.owner === this.owner || (e.owner === this.game.NEUTRAL && !e.raider) || e.isBuilding) continue;
           const d = this.distTo(e);
           if (d < bd) { bd = d; best = e; }
         }
@@ -1031,7 +1032,7 @@ export class Game {
     // as before — so every `owner === this.NEUTRAL` check is byte-identical at 2 players
     // and simply scales when more seats are filled. opts.factions (a list of faction
     // keys) drives 3-4 player free-for-all; absent, it's the classic two-faction match.
-    let factionKeys = (opts.factions && opts.factions.length >= 2)
+    let factionKeys = (opts.factions && opts.factions.length >= (this.mission ? 1 : 2))
       ? opts.factions : [playerFactionKey, enemyFactionKey];
     // The map provides exactly 4 spawn sites (map.bases); more seats would stack bases
     // on shared tiles. Clamp here so every caller inherits the limit.
@@ -1070,7 +1071,7 @@ export class Game {
       pending: [],
       header: { seed: this.map.seed, biomeKey: this.biomeKey, timeOfDay: this.timeOfDay,
         mapSize: this.mapSizeKey, difficulty: this.difficulty, pf: this.pfKey, ef: this.efKey,
-        mode: this.mode,   // survival waves are sim events — playback must run the same mode
+        mode: this.mode, missionId: this.mission?.id,   // survival waves are sim events — playback must run the same mode
         // full seat list so FFA replays reconstruct every seat (pf/ef cover old files)
         factions: this.players.slice(0, this.numPlayers).map(p => p.faction.key) },
     };
@@ -1384,6 +1385,7 @@ export class Game {
     this.buildDustMotes();
 
     // particle pools: marching/footstep dust, building & damage smoke, foundry sparks
+    this.castEffects = new CastEffects(this.scene);
     this.fxDust = new ParticlePool(this.scene, { capacity: 360, color: 0xb9a98a, gravity: -1.2 });
     this.fxSmoke = new ParticlePool(this.scene, { capacity: 300, color: 0x6a6358, gravity: 0.6 });
     this.fxSpark = new ParticlePool(this.scene, { capacity: 180, color: 0xffb24a, gravity: -7, blending: THREE.AdditiveBlending });
@@ -1591,8 +1593,8 @@ export class Game {
           this.telegraphAoe(unit, ab, dmgBase, fxColor);
           break;
         }
-        this.addEffect(unit.pos.x, unit.pos.z, ab.radius, glowMat(fxColor, 2));
         if (visible) {
+          this.addEffect(unit.pos.x, unit.pos.z, ab.radius, glowMat(fxColor, 2));
           for (let i = 0; i < 12; i++) {
             const a = i / 12 * Math.PI * 2, r = ab.radius * (0.5 + Math.random() * 0.6);
             this.fxSpark.spawn(unit.pos.x + Math.cos(a) * r, gy + 0.6, unit.pos.z + Math.sin(a) * r,
@@ -1602,7 +1604,7 @@ export class Game {
           Sound.abilityAoe();
         }
         for (const e of this.allCombatants()) {
-          if (e.dead || e.owner === unit.owner || (unit.owner !== this.NEUTRAL && e.owner === this.NEUTRAL)) continue;
+          if (e.dead || e.owner === unit.owner || (unit.owner !== this.NEUTRAL && e.owner === this.NEUTRAL && !e.raider && !e.def.boss)) continue;
           if (unit.distTo(e) - e.radius <= ab.radius) {
             this.applyHit(unit, e, unit.def.attack || {}, dmgBase);
             if (ab.stunDur && e.isUnit) e.stunDur = Math.max(e.stunDur || 0, ab.stunDur);
@@ -1693,6 +1695,10 @@ export class Game {
         if (visible) Sound.abilityAoe();
         break;
       }
+    }
+    if (visible && unit.owner < this.NEUTRAL) {
+      this.castEffects.burst(this.players[unit.owner].faction, unit.pos.x, gy, unit.pos.z,
+        ab.radius || 2.4, unit.hero || ab.type === 'summon');
     }
     return true;
   }
@@ -2007,12 +2013,14 @@ export class Game {
       // full seat list so an FFA match round-trips; pf/ef stay for pre-FFA saves
       factions: this.players.slice(0, this.numPlayers).map(p => p.faction.key),
       players: this.players.slice(0, this.numPlayers).map(p => ({
+        empowerCd: p.empowerCd, gatherBoostT: p.gatherBoostT,
         res: { ...p.resources }, up: [...p.upgrades], dmgMult: p.dmgMult, armorAdd: p.armorAdd, hpMult: p.hpMult })),
       units: this.units.filter(u => !u.dead).map(u => ({ o: u.owner, k: u.key,
         x: +u.pos.x.toFixed(2), z: +u.pos.z.toFixed(2), hp: Math.round(u.hp),
         cy: u.carry || 0, ct: u.carryType || null, leash: u.leash || null,
         st: u.stance !== 'aggressive' ? u.stance : undefined,
         lv: u.hero ? u.level : undefined, xp: u.hero ? u.xp : undefined,
+        raider: u.raider || undefined,
         sm: u.summoned ? 1 : undefined, life: u.summoned ? +u.life.toFixed(2) : undefined })),
       buildings: this.buildings.filter(b => !b.dead).map(b => ({ o: b.owner, k: b.key, tx: b.tx, ty: b.ty,
         hp: Math.round(b.hp), c: b.complete, p: +(b.progress || 0).toFixed(3),
@@ -2030,6 +2038,7 @@ export class Game {
     this.time = d.t || 0;
     if (d.mode === 'survival') { this.wave = d.wave || 0; this.nextWaveAt = d.nextWaveAt ?? this.time + 40; }
     (d.players || []).forEach((ps, o) => { const p = this.players[o];
+      p.empowerCd = ps.empowerCd ?? 0; p.gatherBoostT = ps.gatherBoostT ?? 0;
       p.resources = { ...ps.res }; p.upgrades = new Set(ps.up || []);
       p.dmgMult = ps.dmgMult ?? 1; p.armorAdd = ps.armorAdd ?? 0; p.hpMult = ps.hpMult ?? 1; });
     for (const r of d.resources || []) { const n = new ResourceNode(this, r.t, r.tx, r.ty); n.amount = r.amount; this.resources.push(n); }
@@ -2057,6 +2066,7 @@ export class Game {
       u.leash = us.leash || null;
       if (us.st) u.setStance(us.st);
       if (us.cy) { u.carry = us.cy; u.carryType = us.ct; }
+      if (us.raider) u.raider = true;
       if (us.sm) { u.summoned = true; u.life = us.life ?? 1; }   // keep summons temporary across save/load
       this.units.push(u);
     }
@@ -2097,15 +2107,22 @@ export class Game {
   // cooldown. Returns false (and stays silent) if still cooling down. Deterministic.
   marshalStores(owner) {
     const p = this.players[owner];
-    if (!p || p.empowerCd > 0) return false;
+    if (!p?.faction.rite || p.empowerCd > 0) return false;
+    const hall = this.buildings.find(b => b.owner === owner && b.def.main && b.complete && !b.dead);
+    if (!hall) return false;
+    const rite = p.faction.rite;
     p.empowerCd = EMPOWER.cooldown;
     p.gatherBoostT = Math.max(p.gatherBoostT, EMPOWER.boostDur);
     for (const [k, v] of Object.entries(EMPOWER.burst)) p.resources[k] = (p.resources[k] || 0) + v;
-    if (owner === 0) {
+    if (rite.knowledge) p.resources.knowledge += rite.knowledge;
+    if (rite.repair) for (const b of this.buildings) {
+      if (b.owner === owner && b.complete && !b.dead) b.hp = Math.min(b.maxHp, b.hp + rite.repair);
+    }
+    if (owner === this.localPlayer) {
       Sound.upgrade();
-      this.emit('toast', '⛟ The stores are marshalled — granaries fill and the laborers quicken.');
-      const m = this.playerMain;
-      if (m) this.addEffect(m.pos.x, m.pos.z, m.radius + 3, glowMat(this.players[0].faction.glow, 2));
+      this.emit('toast', `${rite.icon} ${rite.name} · ${rite.text} Gathering accelerated.`);
+      this.castEffects.burst(p.faction, hall.pos.x, hall.groundY, hall.pos.z, hall.radius + 2, true);
+      this.addEffect(hall.pos.x, hall.pos.z, hall.radius + 3, glowMat(p.faction.glow, 2));
     }
     return true;
   }
@@ -2582,6 +2599,7 @@ export class Game {
     (m.beats || []).forEach((b, i) => {
       if (!fired.has(i) && this.time >= b.at) { fired.add(i); try { b.do(this); } catch (e) { console.warn('beat', e); } }
     });
+    m.update?.(this);
     if (m.objectiveText) { try { this.objective = m.objectiveText(this) || this.objective; } catch {} }
     // defeat: the mission's own rule, else the classic "your hall has fallen"
     const lost = m.lose ? m.lose(this) : (!this.playerMain || this.playerMain.dead);
@@ -2601,6 +2619,7 @@ export class Game {
     const def = NEUTRAL_UNIT_DEFS[defKey] || NEUTRALS.devourer;
     const w = findNearestWalkable(this.map, Math.floor(tx), Math.floor(ty), 14, 1) || { x: tx | 0, y: ty | 0 };
     const u = new Unit(this, this.NEUTRAL, this.scaleNeutral(def, mult), defKey, (w.x + 0.5) * TILE, (w.y + 0.5) * TILE);
+    u.raider = true;
     this.units.push(u);
     const t = this.playerMain && !this.playerMain.dead ? this.playerMain.pos
       : { x: (this.map.basePlayer.x + 0.5) * TILE, z: (this.map.basePlayer.y + 0.5) * TILE };
@@ -2990,6 +3009,7 @@ export class Game {
     this.updateEmbers(dt);
     this.waterNormal.offset.set(this.time * 0.008, this.time * 0.005);
     if (this._waterShaders) for (const s of this._waterShaders) s.uniforms.uTime.value = this.time;
+    this.castEffects.update(dt);
     this.fxDust.update(dt); this.fxSmoke.update(dt); this.fxSpark.update(dt);
     this.updateSky(dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
@@ -3074,6 +3094,7 @@ export class Game {
 
   dispose() {
     window.removeEventListener('resize', this.onResize);
+    this.castEffects?.dispose();
     this.fxDust?.dispose(); this.fxSmoke?.dispose(); this.fxSpark?.dispose();
     this.composer?.dispose?.();
     this.scene.environment?.dispose?.();

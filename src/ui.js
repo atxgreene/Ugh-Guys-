@@ -1,7 +1,7 @@
 // HUD: resource bar, minimap, selection/command panel, health bars, toasts.
 import * as THREE from 'three';
 import { GRID, TILE, WORLD } from './terrain.js';
-import { RESOURCE_INFO, UPGRADES } from './data.js';
+import { RESOURCE_INFO, UPGRADES, EMPOWER } from './data.js';
 import { Sound } from './audio.js';
 
 const UNIT_ICONS = {
@@ -339,11 +339,12 @@ export class UI {
     if (building && building.def.main && building.complete) {
       const p = this.game.me;
       const ready = p.empowerCd <= 0;
+      const rite = p.faction.rite;
       cmds.push({
-        icon: '⛟', label: 'Marshal Stores (G)',
+        icon: rite.icon, label: rite.name + ' (G)',
         sub: ready ? '— Ready —' : `${Math.ceil(p.empowerCd)} s`,
         cls: 'cmd-act cmd-ability' + (ready ? ' cmd-ability-ready' : ''),
-        tip: 'Marshal the Stores — instant burst of grain & favor and a 10 s surge of gather speed. On a cooldown; keep it up between fights for a macro edge.',
+        tip: `${rite.text} +${EMPOWER.burst.grain} grain, +${EMPOWER.burst.favor} favor and faster gathering for ${EMPOWER.boostDur}s. Recharges in ${EMPOWER.cooldown}s.`,
         fn: () => { if (this.game.cmd('empower', { o: this.game.localPlayer })) Sound.click(); else Sound.error(); this.refreshPanel(); },
       });
     }
