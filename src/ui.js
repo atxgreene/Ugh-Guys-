@@ -1,7 +1,9 @@
+import { CHAPTER_OPENINGS } from './chapters.js';
 // HUD: resource bar, minimap, selection/command panel, health bars, toasts.
 import * as THREE from 'three';
 import { GRID, TILE, WORLD } from './terrain.js';
-import { RESOURCE_INFO, UPGRADES } from './data.js';
+import { RESOURCE_INFO, UPGRADES, EMPOWER } from './data.js';
+import { HERO_XP, HERO_PATHS, heroPath } from './heroes.js';
 import { Sound } from './audio.js';
 
 const UNIT_ICONS = {
@@ -45,6 +47,7 @@ export class UI {
     this.bindMinimap();
 
     game.on('selection', () => this.refreshPanel());
+    game.on('hero-rank', u => { if (game.selection.includes(u)) this.refreshPanel(); });
     game.on('toast', (msg) => this.toast(msg));
     game.on('ping', (x, z) => this.pings.push({ x, z, t: 6 }));
     game.on('gameover', (winner) => this.showGameOver(winner));
@@ -235,9 +238,7 @@ export class UI {
   }
 
   // ---------- selection / command panel ----------
-  refreshPanel() {
-    const sel = this.game.selection;
-    const cmds = [];
+  refreshSelectionInfo(sel) {
     let info = '';
     if (!sel.length) {
       info = `<div class="sel-name">${this.game.me.faction.name}</div><div class="sel-desc">Select units with left-click / drag. Right-click to command.</div>`;
@@ -251,9 +252,15 @@ export class UI {
         info += `<div class="sel-hp">${Math.floor(e.amount)} remaining</div>`;
       } else {
         info += `<div class="sel-hp">HP ${hp}</div>`;
+        if (e.hero) {
+          const path = heroPath(e);
+          const status = path ? (e.level >= 5 ? path.mastery.name : path.name) : e.level >= 3 ? 'Choose a path below' : 'Path unlocks at level 3';
+          info += `<div class="hero-path-name">${status}</div>`;
+          if (path) info += `<div class="hero-path-desc">${path.desc} ${e.level >= 5 ? path.mastery.desc : 'Level 5 · ' + path.mastery.desc}</div>`;
+        }
         if (e.hero && e.level < 5) {
-          const need = [0, 12, 30, 56, 92][e.level];
-          info += `<div class="sel-hp" style="color:#c9a86a">XP ${e.xp}/${need} to Lv ${e.level + 1}</div>`;
+          const need = HERO_XP[e.level];
+          info += `<div class="hero-xp">XP ${e.xp} / ${need}<progress aria-label="Hero experience" value="${e.xp - HERO_XP[e.level - 1]}" max="${need - HERO_XP[e.level - 1]}"></progress></div>`;
         }
       }
       info += `<div class="sel-desc">${e.def.desc || ''}</div>`;
@@ -270,8 +277,12 @@ export class UI {
         Object.entries(counts).map(([n, c]) => `${c}× ${n}`).join(', ') + '</div>';
     }
     this.elInfo.innerHTML = info;
+  }
 
-    // commands
+  refreshPanel() {
+    const sel = this.game.selection;
+    this.refreshSelectionInfo(sel);
+    const cmds = [];
     const own = sel.filter(s => s.owner === this.game.localPlayer);
     const units = own.filter(s => s.isUnit);
     const workers = units.filter(u => u.def.worker);
@@ -301,17 +312,28 @@ export class UI {
         }
       }
     }
-    // ability button — shown when exactly one own non-worker unit with an ability is selected
-    if (units.length === 1 && !units[0].def.worker && units[0].def.ability) {
-      const u = units[0];
+    const groups = new Map();
+    for (const u of units) {
       const ab = u.def.ability;
-      const ready = u.abilityCd <= 0;
+      if (!ab || u.dead) continue;
+      if (!groups.has(ab.name)) groups.set(ab.name, []);
+      groups.get(ab.name).push(u);
+    }
+    for (const casters of groups.values()) {
+      const ab = casters[0].def.ability;
       cmds.push({
-        icon: ab.icon, label: `${ab.name} (Q)`,
-        sub: ready ? '— Ready —' : `${u.abilityCd.toFixed(1)} s`,
-        cls: 'cmd-act cmd-ability' + (ready ? ' cmd-ability-ready' : ''),
-        tip: ab.desc,
-        fn: () => { this.game.cmd('ability', { u }); Sound.click(); this.refreshPanel(); },
+        icon: ab.icon, label: ab.name + (groups.size === 1 ? ' (Q)' : ''),
+        cls: 'cmd-act cmd-ability', casters, sub: 'Ready',
+        tip: ab.desc + ' · Cast with all ready ' + casters[0].def.name + ' units. Q casts all selected abilities.',
+        fn: () => { this.game.useSelectedAbility(ab.name); Sound.click(); this.refreshAbilities(); },
+      });
+    }
+    if (units.length === 1 && units[0].hero && units[0].level >= 3 && !units[0].heroPath) {
+      const hero = units[0];
+      for (const path of HERO_PATHS[hero.key]) cmds.push({
+        icon: path.icon, label: path.name, sub: 'Choose path', cls: 'cmd-path',
+        tip: path.desc + ' Level 5 · ' + path.mastery.desc + ' Permanent for this hero.',
+        fn: () => this.game.cmd('heroPath', { u: hero, path: path.id }),
       });
     }
     if (workers.length && !this.buildMenuOpen) {
@@ -334,11 +356,12 @@ export class UI {
     if (building && building.def.main && building.complete) {
       const p = this.game.me;
       const ready = p.empowerCd <= 0;
+      const rite = p.faction.rite;
       cmds.push({
-        icon: '⛟', label: 'Marshal Stores (G)',
+        icon: rite.icon, label: rite.name + ' (G)',
         sub: ready ? '— Ready —' : `${Math.ceil(p.empowerCd)} s`,
         cls: 'cmd-act cmd-ability' + (ready ? ' cmd-ability-ready' : ''),
-        tip: 'Marshal the Stores — instant burst of grain & favor and a 10 s surge of gather speed. On a cooldown; keep it up between fights for a macro edge.',
+        tip: `${rite.text} +${EMPOWER.burst.grain} grain, +${EMPOWER.burst.favor} favor and faster gathering for ${EMPOWER.boostDur}s. Recharges in ${EMPOWER.cooldown}s.`,
         fn: () => { if (this.game.cmd('empower', { o: this.game.localPlayer })) Sound.click(); else Sound.error(); this.refreshPanel(); },
       });
     }
@@ -366,6 +389,7 @@ export class UI {
       }
     }
 
+    this.abilityButtons = [];
     this.elCmds.innerHTML = '';
     for (const c of cmds) {
       const btn = document.createElement('button');
@@ -385,10 +409,28 @@ export class UI {
       btn.addEventListener('pointerup', clearHold);
       btn.addEventListener('pointerleave', clearHold);
       btn.addEventListener('pointercancel', clearHold);
-      btn.onclick = () => { if (held) { held = false; return; } if (!c.disabled) c.fn(); };
+      btn.onclick = () => { if (held) { held = false; return; } if (!c.disabled && btn.getAttribute('aria-disabled') !== 'true') c.fn(); };
+      if (c.casters) this.abilityButtons.push({ btn, sub: btn.querySelector('.cmd-sub'), casters: c.casters });
       this.elCmds.appendChild(btn);
     }
+    this.refreshAbilities();
     this.refreshGroupBar();
+  }
+
+  // Update in place so a countdown tick never interrupts a tap or long press.
+  refreshAbilities() {
+    for (const { btn, sub, casters } of this.abilityButtons || []) {
+      let ready = 0, next = Infinity;
+      for (const u of casters) {
+        if (u.abilityCd <= 0) ready++;
+        else next = Math.min(next, u.abilityCd);
+      }
+      sub.textContent = ready
+        ? (casters.length === 1 ? 'Ready' : `${ready}/${casters.length} ready`)
+        : `${(Math.ceil(next * 10) / 10).toFixed(1)} s`;
+      btn.classList.toggle('cmd-ability-ready', ready > 0);
+      btn.setAttribute('aria-disabled', String(!ready));
+    }
   }
 
   // ---------- control-group bar (touch-first: chips for Army + groups 1-4) ----------
@@ -618,6 +660,38 @@ export class UI {
     return text;
   }
 
+  showChapter(mission, skip) {
+    this.hideIntroCard();
+    this.chapterLines = CHAPTER_OPENINGS[mission.id] || [mission.brief];
+    this.chapterLine = -1;
+    const app = document.getElementById('app');
+    const el = document.getElementById('chapter-opening');
+    document.getElementById('chapter-act').textContent = 'The Chronicle of the Fields · Act ' + mission.act;
+    document.getElementById('chapter-title').textContent = mission.name;
+    el.style.setProperty('--chapter-color', this.game.me.faction.colorCss);
+    app.classList.add('chapter-playing');
+    el.hidden = false;
+    const button = document.getElementById('chapter-skip');
+    button.onclick = skip;
+    button.focus({ preventScroll: true });
+    this.updateChapter(0);
+  }
+
+  updateChapter(progress) {
+    const index = progress < 0.48 ? 0 : Math.min(1, this.chapterLines.length - 1);
+    if (index !== this.chapterLine) {
+      document.getElementById('chapter-line').textContent = this.chapterLines[index];
+      this.chapterLine = index;
+    }
+    document.getElementById('chapter-progress').style.transform = `scaleX(${progress})`;
+  }
+
+  hideChapter() {
+    document.getElementById('chapter-opening').hidden = true;
+    document.getElementById('app').classList.remove('chapter-playing');
+    document.getElementById('chapter-skip').blur();
+  }
+
   // opening faction card over the flyover
   showIntroCard(faction) {
     const taglines = {
@@ -655,10 +729,12 @@ export class UI {
           document.getElementById('objective-text').textContent = this.game.objective;
         } else objP.style.display = 'none';
       }
-      // live-refresh queue/progress text when a building is selected,
-      // and cooldown countdown when a unit with an ability is selected
       const s = this.game.selection;
-      if (s.length === 1 && (s[0].isBuilding || (s[0].isUnit && s[0].def.ability))) this.refreshPanel();
+      if (s.length === 1 && s[0].isBuilding) this.refreshPanel();
+      else {
+        this.refreshAbilities();
+        if (s.length === 1 && s[0].isUnit) this.refreshSelectionInfo(s);
+      }
     }
     // health-bar overlay is the heaviest per-frame 2D work; cap it to ~33 Hz so it
     // costs the same on a 60/120/144 Hz display (it tracks slow-moving units fine).

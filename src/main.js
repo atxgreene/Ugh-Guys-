@@ -1,4 +1,5 @@
 // Entry point: main menu, faction selection, game lifecycle and loop.
+import { factionPortraits } from './portraits.js';
 import { FACTIONS } from './data.js';
 import { BIOMES, MAP_SIZES } from './terrain.js';
 import { Game } from './game.js';
@@ -116,7 +117,7 @@ function showCampaign() {
   document.getElementById('camp-list').innerHTML = MISSIONS.map(m => {
     const unlocked = missionUnlocked(m.id), complete = !!prog[m.id];
     const state = complete ? '✦' : unlocked ? '▸' : '🔒';
-    return `<button class="camp-mission ${unlocked ? '' : 'locked'} ${complete ? 'done' : ''}" data-id="${m.id}" ${unlocked ? '' : 'disabled'}>
+    return `<button style="--faction-color:${FACTIONS[m.faction].colorCss}" class="camp-mission ${unlocked ? '' : 'locked'} ${complete ? 'done' : ''}" data-id="${m.id}" ${unlocked ? '' : 'disabled'}>
       <span class="camp-act">Act ${m.act}</span>
       <span class="camp-name">${state} ${m.name}</span>
       <span class="camp-obj">${m.objective}</span></button>`;
@@ -191,11 +192,15 @@ function refreshContinue() {
 function buildMenu() {
   const wrap = document.getElementById('faction-cards');
   wrap.innerHTML = '';
+  const portraits = factionPortraits(Object.values(FACTIONS));
   for (const f of Object.values(FACTIONS)) {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.style.setProperty('--faction-color', f.colorCss);
     card.className = 'fcard ' + f.key;
-    card.innerHTML = `<h2 style="color:${f.colorCss}">${f.name}</h2><p>${f.desc}</p>
-      <div class="traits">${TRAITS[f.key]}</div>`;
+    card.innerHTML = `<div class="faction-portrait"><img src="${portraits[f.key]}" alt="" /></div><div class="faction-copy"><h2 style="color:${f.colorCss}">${f.name}</h2><p>${f.desc}</p>
+      <div class="traits">${TRAITS[f.key]}</div>
+      <div class="rite"><strong style="color:${f.colorCss}">G · ${f.rite.name}</strong> ${f.rite.text}</div><div class="faction-enter">Lead the ${f.key === 'covenant' ? 'Covenant' : f.key === 'watchers' ? 'Remnant' : 'Clans'} <span aria-hidden="true">&gt;</span></div></div>`;
     card.onclick = () => { Sound.click(); startGame(f.key); };
     wrap.appendChild(card);
   }
@@ -305,7 +310,7 @@ function buildMenu() {
   // Records: achievements + bests
   const rec = document.getElementById('btn-records');
   if (rec) rec.onclick = () => { Sound.click(); showRecords(); };
-  // Campaign: the five-mission story arc
+  // Campaign: the Chronicle story arc
   const camp = document.getElementById('btn-campaign');
   if (camp) camp.onclick = () => { Sound.click(); showCampaign(); };
   refreshContinue();
@@ -367,7 +372,7 @@ function startReplay(rep) {
   const container = document.getElementById('game-container');
   const game = new Game(container, h.pf, h.ef, { seed: h.seed, biome: h.biomeKey,
     timeOfDay: h.timeOfDay, mapSize: h.mapSize, difficulty: h.difficulty, replay: true,
-    factions: h.factions, mode: h.mode });   // FFA replays rebuild every seat (absent in old files → 1v1)
+    factions: h.factions, mode: h.mode, mission: missionById(h.missionId) });   // FFA replays rebuild every seat (absent in old files → 1v1)
   const ui = new UI(game, returnToMenu);
   const controls = new Controls(game, ui);
   ui.controls = controls; game.controls = controls;
@@ -1006,7 +1011,7 @@ function startGameNow(playerFactionKey, enemyKey, loadData, biome) {
 
   if (loading) { controls.intro = 0; ui.hideIntroCard(); ui.toast(`Campaign restored — ${game.map.biome.name}.`); }
   else if (game.mode === 'campaign') {
-    ui.showIntroCard(FACTIONS[playerFactionKey]);
+    controls.startChapter(mission);
     ui.toast(`Act ${mission.act} — ${mission.name}`);
     ui.toast(`⚑ Objective: ${mission.objective}`);
   }
@@ -1036,12 +1041,12 @@ function startGameNow(playerFactionKey, enemyKey, loadData, biome) {
       if (slowFrames > 25) game.setLowQuality();
     }
     // silent autosave on a steady cadence so Continue always resumes the latest
-    if (!game.paused && !game.over) {
+    if (!game.paused && !game.opening && !game.over) {
       autosaveT -= dt;
       if (autosaveT <= 0) { autosaveT = AUTOSAVE_SECONDS; saveGame(true); }
     }
     // fixed-timestep simulation (pause freezes only the sim, not camera/HUD)
-    if (!game.paused) {
+    if (!game.paused && !game.opening) {
       acc += Math.min(MAX_FRAME, rawDt);
       let steps = 0;
       while (acc >= SIM_DT && steps < MAX_STEPS) {
@@ -1052,7 +1057,7 @@ function startGameNow(playerFactionKey, enemyKey, loadData, biome) {
       if (steps >= MAX_STEPS) acc = 0;   // drop backlog rather than spiral
     }
     Music.setIntensity(game.paused || game.over ? 0 : game.combatHeat);  // score swells with battle
-    controls.updateCamera(dt);           // camera + HUD stay responsive while paused
+    controls.updateCamera(game.opening ? rawDt : dt); // openings keep wall-clock duration on slow devices
     ui.update(dt);
     game.render();
   };
@@ -1091,6 +1096,8 @@ function returnToMenu() {
   const pm = document.getElementById('pausemenu'); if (pm) pm.style.display = 'none';
   const dlg = document.getElementById('dialogue'); if (dlg) dlg.classList.remove('show');
   const ic = document.getElementById('introcard'); ic.style.display = 'none'; ic.classList.remove('show');
+  document.getElementById('chapter-opening').hidden = true;
+  document.getElementById('app').classList.remove('chapter-playing');
   document.getElementById('toasts').innerHTML = '';
   const ov = document.getElementById('overlay');
   ov.getContext('2d').clearRect(0, 0, ov.width, ov.height);
@@ -1310,7 +1317,7 @@ window.__runReplaySync = (rep) => {
   const container = document.getElementById('game-container');
   const game = new Game(container, h.pf, h.ef, { seed: h.seed, biome: h.biomeKey,
     timeOfDay: h.timeOfDay, mapSize: h.mapSize, difficulty: h.difficulty, replay: true,
-    factions: h.factions, mode: h.mode });   // FFA replays rebuild every seat (absent in old files → 1v1)
+    factions: h.factions, mode: h.mode, mission: missionById(h.missionId) });   // FFA replays rebuild every seat (absent in old files → 1v1)
   spawnAIs(game);              // the AIs re-run deterministically from the seed
   if (game.qualityMode !== 'auto') game.setQualityMode(game.qualityMode);
   window.__game = game; window.__controls = null;
@@ -1602,7 +1609,7 @@ window.__campaignCheck = (id, seconds = 20, forceWin = false) => {
   const g = new Game(document.getElementById('game-container'), m.faction, m.enemy || 'watchers',
     { seed: m.seed, biome: m.biome, timeOfDay: m.mood, mapSize: m.mapSize, mode: 'campaign', mission: m, factions });
   let dialogues = 0; g.on('dialogue', () => dialogues++);   // count from here (onStart already ran)
-  g.ais = m.enemy ? [new AI(g, 1)] : []; g.ai = g.ais[0] || null;
+  spawnAIs(g);
   window.__game = g; window.__controls = null;
   current = { game: g, ai: g.ai, controls: null, ui: null, raf: 0 };
   const ticks = Math.round(seconds * SIM_HZ);
@@ -1616,7 +1623,7 @@ window.__campaignCheck = (id, seconds = 20, forceWin = false) => {
   };
   if (forceWin && !g.over) {
     // satisfy each mission's win condition, then step to let updateCampaign end it
-    if (id === 'm1') g.units.forEach(u => { if (u.owner === g.NEUTRAL && u.def.attack) u.dead = true; });
+    if (id === 'm1') g.units.forEach(u => { if (u.raider) u.dead = true; });
     else if (id === 'm2') g.buildings.forEach(b => { if (b.owner === 1 && b.def.main) b.dead = true; });
     else if (id === 'm3') g.slainBosses.push('scott');
     else if (id === 'm4') g.greeneRazed = true;

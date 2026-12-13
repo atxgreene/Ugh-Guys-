@@ -2,6 +2,7 @@
 // carried by emissive glow accents. All builders return a THREE.Group whose
 // origin sits at ground level.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stoneMaps, blockMaps, woodMaps, boneMaps } from './textures.js';
 
 // Attach a procedural PBR surface to a material; brightens base color to
@@ -830,14 +831,34 @@ const unitBuilders = {
 // ---------- buildings ----------
 
 const buildingBuilders = {
-  city_center(b, g) {
+  city_center(b, g, a) {
     const grp = new THREE.Group();
-    grp.add(box(6.4, 1.2, 6.4, mat(ASH), 0, 0.6, 0));
-    grp.add(box(5.0, 1.2, 5.0, b, 0, 1.8, 0));
-    grp.add(box(3.6, 1.2, 3.6, mat(ASH), 0, 3.0, 0));
-    grp.add(box(2.2, 1.2, 2.2, b, 0, 4.2, 0)); // ziggurat tiers
-    grp.add(box(0.8, 1.4, 0.8, g, 0, 5.4, 0)); // eternal flame shrine
-    grp.add(box(1.2, 0.8, 0.4, mat(DARKER), 0, 0.9, 3.25)); // gate
+    const limestone = mat(0xc9ad7a, { rough: 0.94 });
+    const clay = mat(0x88724f), bronze = bronzeMat();
+    // Four terraces, a ceremonial staircase and a sheltered blue sanctuary.
+    for (let i = 0; i < 4; i++) {
+      const side = 7.0 - i * 1.35, y = 0.65 + i * 1.12;
+      grp.add(box(side, 1.05, side, i % 2 ? limestone : clay, 0, y, 0));
+      grp.add(box(side + 0.12, 0.12, side + 0.12, limestone, 0, y + 0.57, 0));
+      for (const sign of [-1, 1]) for (let j = -1; j <= 1; j++) {
+        grp.add(box(0.2, 0.72, 0.12, bronze, j * (side / 3), y, sign * (side / 2 + 0.02)));
+      }
+    }
+    for (let i = 0; i < 12; i++) grp.add(box(1.25, 0.23, 0.34, limestone, 0, 0.24 + i * 0.29, 3.72 - i * 0.25));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      grp.add(cyl(0.13, 0.18, 1.45, limestone, 8, x, 4.85, z));
+      grp.add(box(0.35, 0.14, 0.35, bronze, x, 5.55, z));
+    }
+    grp.add(box(2.7, 0.22, 2.7, limestone, 0, 5.75, 0));
+    grp.add(box(1.3, 1.35, 0.07, a, 0, 4.96, -0.92));
+    grp.add(torus(0.35, 0.06, g, 0, 5.0, -0.85));
+    grp.add(cyl(0.44, 0.22, 0.25, bronze, 8, 0, 4.5, 0));
+    grp.add(cone(0.32, 0.85, g, 7, 0, 5.0, 0));
+    for (const x of [-2.9, 2.9]) {
+      grp.add(cyl(0.055, 0.055, 2.8, bronze, 6, x, 2.0, 2.8));
+      grp.add(box(0.6, 1.3, 0.035, a, x, 2.7, 2.8));
+      grp.add(box(0.08, 0.7, 0.04, g, x, 2.7, 2.83));
+    }
     return grp;
   },
   granary(b, g) {
@@ -887,17 +908,29 @@ const buildingBuilders = {
     grp.add(sph(0.22, g, 0, 4.6, 0)); // signal fire
     return grp;
   },
-  spire(b, g) {
-    const grp = new THREE.Group();
-    grp.add(cyl(2.4, 3.2, 1.4, mat(DARKER), 7, 0, 0.7, 0));
-    grp.add(cyl(1.2, 2.0, 3.4, b, 7, 0, 3.0, 0));
-    grp.add(cyl(0.4, 1.0, 2.6, mat(DARKER), 7, 0, 5.9, 0));
-    grp.add(sph(0.5, g, 0, 7.4, 0)); // captive star
+  spire(b, g, a, g2) {
+    const grp = new THREE.Group(), obsidian = mat(0x181322, { metal: 0.5, rough: 0.35 });
+    grp.add(cyl(3.35, 3.75, 0.65, obsidian, 8, 0, 0.33, 0));
+    grp.add(cyl(2.5, 3.2, 0.55, b, 8, 0, 0.93, 0));
+    // Four separated blades cradle a star. Their gap is the tower's silhouette.
     for (let i = 0; i < 4; i++) {
-      const a = i / 4 * Math.PI * 2;
-      grp.add(box(0.3, 1.8, 0.3, mat(DARKER), Math.cos(a) * 2.6, 1.6, Math.sin(a) * 2.6, 0, 0, 0.3 * Math.cos(a)));
-      grp.add(sph(0.12, g, Math.cos(a) * 2.6, 2.6, Math.sin(a) * 2.6));
+      const angle = Math.PI / 4 + i * Math.PI / 2;
+      const blade = new THREE.Group();
+      blade.add(cyl(0.13, 0.75, 5.9, obsidian, 4, 0, 3.9, 0));
+      blade.add(box(0.055, 4.2, 0.12, g, 0, 3.5, 0.56));
+      blade.position.set(Math.cos(angle) * 1.6, 0, Math.sin(angle) * 1.6);
+      blade.rotation.y = -angle + Math.PI / 2;
+      grp.add(blade);
     }
+    grp.add(prim(new THREE.OctahedronGeometry(0.78), g2, 0, 5.25, 0));
+    grp.add(torus(1.25, 0.075, a, 0, 5.25, 0, 0.4, 0.65));
+    grp.add(torus(1.05, 0.035, g, 0, 5.25, 0, 1.5, -0.4));
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      grp.add(prim(new THREE.OctahedronGeometry(0.22), a, Math.cos(angle) * 2.6, 1.6, Math.sin(angle) * 2.6));
+      grp.add(box(0.14, 0.06, 0.6, g, Math.cos(angle) * 2.6, 1.24, Math.sin(angle) * 2.6, 0, -angle + Math.PI / 2));
+    }
+    grp.add(box(1.2, 0.14, 1.4, a, 0, 0.75, 2.75));
     return grp;
   },
   starforge(b, g) {
@@ -949,15 +982,28 @@ const buildingBuilders = {
     grp.add(prim(new THREE.TorusGeometry(0.55, 0.06, 6, 12), mat(DARKER), 0, 4.6, 0));
     return grp;
   },
-  hearth(b, g) {
-    const grp = new THREE.Group();
-    grp.add(cyl(3.4, 4.0, 1.6, mat(ASH), 8, 0, 0.8, 0)); // mound
-    grp.add(cyl(2.0, 2.6, 1.4, b, 7, 0, 2.3, 0));
-    grp.add(cone(0.9, 2.0, g, 6, 0, 4.0, 0)); // great fire
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2;
-      grp.add(cone(0.25, 1.6, mat(BONE), 4, Math.cos(a) * 3.2, 1.6, Math.sin(a) * 3.2, 0, 0, 0.25 * Math.cos(a))); // ribs
+  hearth(b, g, a) {
+    const grp = new THREE.Group(), bone = mat(BONE), basalt = mat(0x3f352e);
+    grp.add(cyl(3.65, 3.95, 0.9, basalt, 10, 0, 0.45, 0));
+    grp.add(cyl(2.1, 2.8, 1.2, b, 8, 0, 1.5, -0.2));
+    // A colossal rib cage surrounds the clan fire, open at the entrance.
+    for (let i = 0; i < 4; i++) for (const sign of [-1, 1]) {
+      const z = -2.1 + i * 1.25;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sign * 3.1, 0.6, z), new THREE.Vector3(sign * 2.8, 2.2, z),
+        new THREE.Vector3(sign * 1.8, 4.1, z - 0.08), new THREE.Vector3(sign * 0.7, 4.8, z - 0.2),
+      ]);
+      grp.add(prim(new THREE.TubeGeometry(curve, 7, 0.19, 5, false), bone));
     }
+    grp.add(box(0.4, 0.3, 5.0, bone, 0, 4.65, -0.15));
+    grp.add(cyl(1.3, 1.6, 0.3, basalt, 9, 0, 2.25, 0));
+    grp.add(cone(0.65, 2.5, g, 7, 0, 3.4, 0));
+    for (const sign of [-1, 1]) {
+      grp.add(box(0.04, 1.6, 2.1, a, sign * 2.6, 2.4, -1.1));
+      grp.add(cone(0.3, 2.2, bone, 5, sign * 1.9, 1.8, 2.8, 0, 0, sign * 0.24));
+    }
+    grp.add(sph(0.53, bone, 0, 4.75, 2.3));
+    grp.add(sph(0.11, g, -0.2, 4.8, 2.74)); grp.add(sph(0.11, g, 0.2, 4.8, 2.74));
     return grp;
   },
   bonepit(b, g) {
@@ -1303,9 +1349,54 @@ export function buildUnitMesh(modelKey, color, glow, accent, glow2) {
   return template.clone();
 }
 
+// Static building detail is merged by material once, then shared by clones.
+// This preserves silhouettes while keeping each hall under a dozen draw calls.
+const buildingTemplates = new Map();
 export function buildBuildingMesh(modelKey, color, glow, accent, glow2) {
-  const { b, g, a, g2 } = getFactionMats(color, glow, accent, glow2);
-  const grp = (buildingBuilders[modelKey] || buildingBuilders.barracks)(b, g, a, g2);
-  grp.traverse(o => { if (o && o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return grp;
+  const key = [modelKey, color, glow, accent, glow2].join('|');
+  if (!buildingTemplates.has(key)) {
+    const { b, g, a, g2 } = getFactionMats(color, glow, accent, glow2);
+    const raw = (buildingBuilders[modelKey] || buildingBuilders.barracks)(b, g, a, g2);
+    // Repeated motifs extend the flagship identity to production and support buildings.
+    const cov = ['granary', 'barracks', 'foundry', 'temple', 'tower'].includes(modelKey);
+    const wat = ['starforge', 'gate', 'archive', 'pit', 'wtower'].includes(modelKey);
+    const nep = ['bonepit', 'lodge', 'den', 'totem'].includes(modelKey);
+    const bounds = new THREE.Box3().setFromObject(raw);
+    const width = Math.min(4.5, bounds.max.x - bounds.min.x), top = bounds.max.y;
+    if (cov) {
+      const limestone = mat(0xc9ad7a);
+      raw.add(box(width, 0.16, 0.24, limestone, 0, 0.18, bounds.max.z));
+      for (const x of [-width * 0.36, width * 0.36]) {
+        raw.add(cyl(0.1, 0.18, top * 0.8, limestone, 6, x, top * 0.4, bounds.max.z));
+        raw.add(box(0.4, 0.8, 0.04, a, x, top * 0.6, bounds.max.z + 0.14));
+      }
+    } else if (wat) {
+      raw.add(torus(width * 0.3, 0.045, a, 0, top + 0.18, 0, 0.35));
+      raw.add(prim(new THREE.OctahedronGeometry(0.19), g2, 0, top + 0.18, 0));
+    } else if (nep) {
+      for (const x of [-width * 0.4, width * 0.4]) {
+        raw.add(cone(0.16, 1.0, mat(BONE), 5, x, top * 0.7, bounds.max.z));
+        raw.add(box(0.44, 0.75, 0.05, a, x, top * 0.4, bounds.max.z));
+      }
+    }
+    raw.updateMatrixWorld(true);
+    const groups = new Map();
+    raw.traverse(o => {
+      if (!o.isMesh) return;
+      const geom = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      geom.applyMatrix4(o.matrixWorld);
+      if (!groups.has(o.material)) groups.set(o.material, []);
+      groups.get(o.material).push(geom);
+    });
+    const merged = new THREE.Group();
+    for (const [material, geometries] of groups) {
+      const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      merged.add(mesh);
+      geometries.forEach(geo => geo.dispose());
+    }
+    raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    buildingTemplates.set(key, merged);
+  }
+  return buildingTemplates.get(key).clone();
 }

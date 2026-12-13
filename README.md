@@ -26,6 +26,38 @@ Each faction is genuinely asymmetric — different units, buildings, upgrade tre
 | **The Watcher Remnant** | Disciples of the fallen Watchers | Elite units and forbidden tech |
 | **The Nephilim Clans** | Giant-blooded raiders | Brutal melee and base-breaking |
 
+## Faction rites
+
+Press **G** or select your main hall. Every rite grants 60 grain, 35 favor and 35% faster gathering for 10 seconds. Rites recharge in 50 seconds.
+
+| Faction | Rite | Additional effect |
+| --- | --- | --- |
+| Covenant | Stone Oath | Restores up to 80 HP to each completed building |
+| Watchers | Read the Stars | Grants 15 Forbidden Knowledge |
+| Nephilim | War Drums | Trains units 50% faster for 10 seconds. Research speed stays unchanged. |
+
+## The Chronicle of the Fields
+
+The campaign has seven acts. A completed Act V unlocks **Salt on the Tablets**. Defend the Watcher Archive and finish Elder Script within seven minutes. Each wave you defeat returns a tablet worth 15 knowledge.
+
+In **The Last Dry Hill**, the Nephilim have 150 seconds to prepare for the Titan. Its death starts a 45-second countdown to Leviathan. Keep the Clan Hearth standing through both fights.
+
+Replays record the campaign mission ID. Use the same game build for recording and playback because AI and simulation changes can affect older recordings.
+
+Each act opens with a nine-second camera sequence and chapter text. Select **Begin mission** or press a key to skip it. Mission timers, orders, and the economy wait until the opening ends. Reduced-motion preferences keep the camera stationary.
+
+## Legendary hero paths
+
+Heroes earn experience from their kills and allied kills within 22 world units. Summoned victims grant no experience. At level 3, select a hero and choose one permanent path. Level 5 unlocks that path's mastery automatically.
+
+| Hero | Paths | Level 5 mastery |
+| --- | --- | --- |
+| Nimrod | Warden (+3 armor) / Judge (+18% damage) | Warden reduces Judgment's cooldown by 25%; Judge adds 2 to its radius |
+| The Fallen | Oracle (25% shorter Void Rend cooldown) / Harbinger (+18% damage) | Oracle adds 1 second of stun; Harbinger adds 2 to its radius |
+| Og | Ancient (+3 armor) / Destroyer (+18% damage) | Ancient heals Og for up to 120 HP when casting; Destroyer adds 2 to the ability radius |
+
+Rank, experience, and path choices survive save/load. Progress belongs to that hero's life in the current match. A newly trained hero starts at level 1.
+
 ## Features
 
 - **Asymmetric 3-faction design** — unique rosters, buildings, and balance per faction
@@ -35,6 +67,8 @@ Each faction is genuinely asymmetric — different units, buildings, upgrade tre
 - **Procedural terrain** — deterministic noise, flattened base sites, a central ridge with passes, and mountainous borders
 - **Reactive AI opponent** — manages workers, follows build orders, scouts, defends, and escalates attacks
 - **Procedural low-poly models** with emissive accents for faction identity
+- **Distinct faction architecture** — terraced Covenant sanctuaries, split Watcher spires with suspended stars, and Nephilim rib-cage hearths, batched by material to limit draw calls
+- **Faction gallery** — menu portraits rendered from the actual buildings and heroes
 - **Synth audio** — UI and combat sounds generated live via the WebAudio API (zero audio files)
 - **Neutral guard posts** — leashed units that defend resource nodes, then return home
 
@@ -46,8 +80,11 @@ Each faction is genuinely asymmetric — different units, buildings, upgrade tre
 | **Left-click + drag** | Box-select your units (prefers soldiers over workers) |
 | **Right-click** | Move / gather / attack / set rally / resume construction |
 | **WASD**, **arrow keys**, or **screen edge** | Pan the camera |
-| **Q / E** or **middle-drag** | Rotate the camera |
+| **Z / C** or **middle-drag** | Rotate the camera |
 | **Mouse wheel** | Zoom |
+| **G** | Invoke your faction rite |
+| **Q** | Cast all ready abilities in the selection |
+| **Click or tap an ability** | Cast just that skill with every ready unit. The button shows how many are ready or the next cooldown. |
 | **F** | Attack-move |
 | **X** | Stop |
 | **B** | Build menu (workers) · **Esc** cancels |
@@ -82,6 +119,9 @@ The build output in `dist/` is plain static files, so it also deploys to Vercel,
 | `src/game.js` | Core engine — entities, combat, economy, production, win/loss |
 | `src/data.js` | Faction definitions: units, buildings, upgrade trees |
 | `src/models.js` | Procedural low-poly meshes |
+| `src/portraits.js` | Cached faction portraits rendered from game models |
+| `src/heroes.js` | Hero experience thresholds, paths, and mastery effects |
+| `src/chapters.js` | Campaign opening text and presentation duration |
 | `src/terrain.js` | Procedural map generation |
 | `src/pathfinding.js` | A* pathfinding + line-of-sight smoothing |
 | `src/controls.js` | Camera rig, selection, orders, placement |

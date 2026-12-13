@@ -8,6 +8,16 @@ lighting drama. No medieval fantasy, no cartoon.
 This document is both the realized spec and the forward roadmap. **[done]** marks
 what is implemented in code today; **[planned]** marks the next passes.
 
+### Phase 3 additions
+
+- **[done]** Faction gallery with portraits rendered from the actual main halls and heroes.
+- **[done]** Covenant terraced sanctuaries, Watcher split spires and suspended stars,
+  Nephilim rib-cage hearths, and matching motifs on support structures.
+- **[done]** Static building geometry cached and merged by material, including the new detail.
+- **[done]** Seven skippable chapter openings with mission-specific prose, camera motion,
+  and a stationary alternative for reduced-motion preferences. Simulation waits for completion.
+- **[done]** Hero experience bars, level-3 path choices, and level-5 mastery descriptions.
+
 ---
 
 ## 1. Art direction summary
@@ -174,7 +184,7 @@ caching. **Playwright smoke tests in CI** (`tests/smoke.spec.js`): boot, unit/bu
 with no console errors, sim advances, a multi-second combat run stays error-free, the stance
 state machine, and the Fields of Evil easter egg — run on every PR alongside `npm run build`
 and the **balance audit** (`npm run audit`). **[planned]** InstancedMesh for trees/props &
-repeated units, LODs, building mesh merging.
+repeated units, LODs.
 
 ## 14. Highest-impact upgrades, in order
 1. ✅ Movement smoothness (gameplay-breaking → fixed first)
