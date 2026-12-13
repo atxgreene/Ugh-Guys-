@@ -251,6 +251,38 @@ test.describe('touch controls', () => {
     await page.waitForTimeout(300);
   }
 
+  test('mixed squads can tap one ability or use Q for every ready skill', async ({ page }) => {
+    test.slow();
+    await startTouchMatch(page);
+    await page.evaluate(() => {
+      const g = window.__game, bp = g.map.basePlayer;
+      const spawn = (key, dx) => g.spawnUnit(g.localPlayer, key, bp.x * 2 + dx, bp.y * 2 + 6);
+      g.selection = [spawn('spearman', 0), spawn('spearman', 2), spawn('archer', 4)];
+      g.selection[1].abilityCd = 12;
+      g.emit('selection');
+    });
+    const skills = page.locator('#commands .cmd-ability');
+    await expect(skills).toHaveCount(2);
+    const bar = await page.locator('#groupbar').boundingBox();
+    const panel = await page.locator('#panel').boundingBox();
+    expect(bar.y + bar.height).toBeLessThanOrEqual(panel.y);
+    const brace = skills.filter({ hasText: 'Phalanx Brace' });
+    await expect(brace).toContainText('1/2 ready');
+    await brace.tap();
+    await expect(brace).toHaveAttribute('aria-disabled', 'true');
+    await expect(brace.locator('.cmd-sub')).toHaveText(/^[0-9]+[.][0-9] s$/);
+    const cooldowns = () => page.evaluate(() => window.__game.selection.map(u => u.abilityCd));
+    const [first, second, archer] = await cooldowns();
+    expect(first).toBeGreaterThan(12);
+    expect(second).toBeLessThanOrEqual(12);
+    expect(archer).toBe(0);
+
+    await page.evaluate(() => { window.__game.selection[1].abilityCd = 0; });
+    await expect(brace).toContainText('1/2 ready');
+    await page.keyboard.press('q');
+    expect((await cooldowns()).every(t => t > 0)).toBe(true);
+  });
+
   test('HUD attack-move arms AND fires on the next tap (was a latched no-op)', async ({ page }) => {
     await startTouchMatch(page);
     await page.evaluate(() => {

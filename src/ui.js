@@ -235,9 +235,7 @@ export class UI {
   }
 
   // ---------- selection / command panel ----------
-  refreshPanel() {
-    const sel = this.game.selection;
-    const cmds = [];
+  refreshSelectionInfo(sel) {
     let info = '';
     if (!sel.length) {
       info = `<div class="sel-name">${this.game.me.faction.name}</div><div class="sel-desc">Select units with left-click / drag. Right-click to command.</div>`;
@@ -270,8 +268,12 @@ export class UI {
         Object.entries(counts).map(([n, c]) => `${c}× ${n}`).join(', ') + '</div>';
     }
     this.elInfo.innerHTML = info;
+  }
 
-    // commands
+  refreshPanel() {
+    const sel = this.game.selection;
+    this.refreshSelectionInfo(sel);
+    const cmds = [];
     const own = sel.filter(s => s.owner === this.game.localPlayer);
     const units = own.filter(s => s.isUnit);
     const workers = units.filter(u => u.def.worker);
@@ -301,17 +303,20 @@ export class UI {
         }
       }
     }
-    // ability button — shown when exactly one own non-worker unit with an ability is selected
-    if (units.length === 1 && !units[0].def.worker && units[0].def.ability) {
-      const u = units[0];
+    const groups = new Map();
+    for (const u of units) {
       const ab = u.def.ability;
-      const ready = u.abilityCd <= 0;
+      if (!ab || u.dead) continue;
+      if (!groups.has(ab.name)) groups.set(ab.name, []);
+      groups.get(ab.name).push(u);
+    }
+    for (const casters of groups.values()) {
+      const ab = casters[0].def.ability;
       cmds.push({
-        icon: ab.icon, label: `${ab.name} (Q)`,
-        sub: ready ? '— Ready —' : `${u.abilityCd.toFixed(1)} s`,
-        cls: 'cmd-act cmd-ability' + (ready ? ' cmd-ability-ready' : ''),
-        tip: ab.desc,
-        fn: () => { this.game.cmd('ability', { u }); Sound.click(); this.refreshPanel(); },
+        icon: ab.icon, label: ab.name + (groups.size === 1 ? ' (Q)' : ''),
+        cls: 'cmd-act cmd-ability', casters, sub: 'Ready',
+        tip: ab.desc + ' · Cast with all ready ' + casters[0].def.name + ' units. Q casts all selected abilities.',
+        fn: () => { this.game.useSelectedAbility(ab.name); Sound.click(); this.refreshAbilities(); },
       });
     }
     if (workers.length && !this.buildMenuOpen) {
@@ -366,6 +371,7 @@ export class UI {
       }
     }
 
+    this.abilityButtons = [];
     this.elCmds.innerHTML = '';
     for (const c of cmds) {
       const btn = document.createElement('button');
@@ -385,10 +391,28 @@ export class UI {
       btn.addEventListener('pointerup', clearHold);
       btn.addEventListener('pointerleave', clearHold);
       btn.addEventListener('pointercancel', clearHold);
-      btn.onclick = () => { if (held) { held = false; return; } if (!c.disabled) c.fn(); };
+      btn.onclick = () => { if (held) { held = false; return; } if (!c.disabled && btn.getAttribute('aria-disabled') !== 'true') c.fn(); };
+      if (c.casters) this.abilityButtons.push({ btn, sub: btn.querySelector('.cmd-sub'), casters: c.casters });
       this.elCmds.appendChild(btn);
     }
+    this.refreshAbilities();
     this.refreshGroupBar();
+  }
+
+  // Update in place so a countdown tick never interrupts a tap or long press.
+  refreshAbilities() {
+    for (const { btn, sub, casters } of this.abilityButtons || []) {
+      let ready = 0, next = Infinity;
+      for (const u of casters) {
+        if (u.abilityCd <= 0) ready++;
+        else next = Math.min(next, u.abilityCd);
+      }
+      sub.textContent = ready
+        ? (casters.length === 1 ? 'Ready' : `${ready}/${casters.length} ready`)
+        : `${(Math.ceil(next * 10) / 10).toFixed(1)} s`;
+      btn.classList.toggle('cmd-ability-ready', ready > 0);
+      btn.setAttribute('aria-disabled', String(!ready));
+    }
   }
 
   // ---------- control-group bar (touch-first: chips for Army + groups 1-4) ----------
@@ -655,10 +679,12 @@ export class UI {
           document.getElementById('objective-text').textContent = this.game.objective;
         } else objP.style.display = 'none';
       }
-      // live-refresh queue/progress text when a building is selected,
-      // and cooldown countdown when a unit with an ability is selected
       const s = this.game.selection;
-      if (s.length === 1 && (s[0].isBuilding || (s[0].isUnit && s[0].def.ability))) this.refreshPanel();
+      if (s.length === 1 && s[0].isBuilding) this.refreshPanel();
+      else {
+        this.refreshAbilities();
+        if (s.length === 1 && s[0].isUnit) this.refreshSelectionInfo(s);
+      }
     }
     // health-bar overlay is the heaviest per-frame 2D work; cap it to ~33 Hz so it
     // costs the same on a 60/120/144 Hz display (it tracks slow-moving units fine).

@@ -488,6 +488,8 @@
       background: linear-gradient(180deg, rgba(40,32,20,0.95), rgba(22,18,12,0.95));
       border: 1px solid #8a6a30; border-left: 3px solid #e6c074; border-radius: 4px;
       color: #e6cf94; font-size: 13.5px; letter-spacing: 0.4px; box-shadow: 0 4px 16px rgba(0,0,0,0.55); }
+    #panel:has(.cmd-ability) ~ #coach { top: 52px; bottom: auto; pointer-events: none; }
+    #panel:has(.cmd-ability) ~ #toasts:has(.toast) ~ #coach { visibility: hidden; }
     #coach.show { display: block; animation: dlgIn .3s ease; }
 
     /* "best on desktop" notice for touch / small screens */
@@ -499,7 +501,7 @@
     #touchnote.show { display: block; }
 
     /* control-group bar: Army + group chips, sits just above the command panel */
-    #groupbar { position: absolute; z-index: 11; left: 246px; bottom: 148px; display: none; gap: 7px; }
+    #groupbar { position: absolute; z-index: 11; left: 0; bottom: calc(100% + 8px); display: none; gap: 7px; }
     #groupbar.show { display: flex; }
     .gchip { min-width: 46px; height: 34px; padding: 0 12px; cursor: pointer; font-family: inherit; touch-action: none;
       background: linear-gradient(180deg, rgba(44,37,25,0.92), rgba(26,21,13,0.94)); color: #cdbf9a;
@@ -640,7 +642,11 @@
       .cmd { width: 96px; height: 54px; font-size: 11px; }
       #dialogue { bottom: 118px; }
       #coach { bottom: 116px; }
-      #groupbar { left: calc(max(8px, env(safe-area-inset-left)) + 148px); bottom: 122px; }
+      /* Fit a full mixed army in two rows on landscape phones. */
+      #panel:has(.cmd-ability) #selinfo { width: 16%; }
+      #commands:has(.cmd-ability) { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+      #commands:has(.cmd-ability) .cmd { width: 100%; min-width: 0; min-height: 48px; height: auto; }
+      #commands:has(.cmd-ability) .cmd-label { overflow-wrap: anywhere; }
       #place-cancel { bottom: 118px; }
       #btn-chat { top: 46px; }
     }
@@ -679,10 +685,10 @@
       <button id="btn-mp" style="display:none">⚔ Multiplayer (beta)</button>
       <input id="replay-file" type="file" accept=".json,application/json" style="display:none" />
       <div class="hint">
-        <b>WASD / arrows / screen edge</b> pan · <b>Q/E or middle-drag</b> rotate · <b>Wheel</b> zoom ·
+        <b>WASD / arrows / screen edge</b> pan · <b>Z/C or middle-drag</b> rotate · <b>Wheel</b> zoom ·
         <b>Left-click / drag</b> select · <b>Right-click</b> move, gather, attack ·
         <b>F</b> attack-move · <b>R</b> patrol · <b>Shift+command</b> queue waypoints · <b>X</b> stop ·
-        <b>B</b> build · <b>Q</b> ability · <b>G</b> marshal stores · <b>Ctrl+1-9</b> set group ·
+        <b>B</b> build · <b>Q</b> all ready abilities · <b>G</b> marshal stores · <b>Ctrl+1-9</b> set group ·
         <b>1-9</b> (double-tap to center) · <b>Space</b> jump to alert · <b>H</b> go home<br/>
         Destroy the enemy's seat of power before they destroy yours. Beware what guards the obelisks.
       </div>
@@ -698,10 +704,10 @@
       <button id="btn-menu">Surrender</button>
     </div>
     <div class="hud" id="minimap-wrap"><canvas id="minimap" width="208" height="208"></canvas></div>
-    <div class="hud" id="groupbar"></div>
     <button id="place-cancel">✕ Cancel building</button>
     <button id="btn-chat" title="Chat (Enter)">💬</button>
     <div class="hud" id="panel" style="display:none;">
+      <div class="hud" id="groupbar"></div>
       <div id="selinfo"></div>
       <div id="commands"></div>
     </div>
@@ -717,10 +723,11 @@
     <div class="hud" id="help">
       <h3>Controls</h3>
       <div><b>Move view</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows / screen edge</div>
-      <div><b>Rotate</b> <kbd>Q</kbd><kbd>E</kbd> or middle-drag · <b>Zoom</b> wheel</div>
+      <div><b>Rotate</b> <kbd>Z</kbd><kbd>C</kbd> or middle-drag · <b>Zoom</b> wheel</div>
       <div><b>Select</b> left-click / drag · <b>Add</b> <kbd>Shift</kbd></div>
       <div><b>Command</b> right-click (move · gather · attack)</div>
       <div><b>Attack-move</b> <kbd>F</kbd> · <b>Stop</b> <kbd>X</kbd> · <b>Build</b> <kbd>B</kbd></div>
+      <div><b>Abilities</b> Tap a skill to cast it with all ready units · <kbd>Q</kbd> casts all skills</div>
       <div><b>Stance</b> <kbd>Y</kbd> cycles aggressive / defensive / hold</div>
       <div><b>Groups</b> <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> set · <kbd>1</kbd>–<kbd>9</kbd> recall</div>
       <div><b>Home</b> <kbd>H</kbd> · <b>Idle worker</b> <kbd>.</kbd> · <b>Pause</b> <kbd>P</kbd> · <b>Help</b> <kbd>?</kbd></div>

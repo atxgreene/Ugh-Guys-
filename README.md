@@ -46,8 +46,10 @@ Each faction is genuinely asymmetric — different units, buildings, upgrade tre
 | **Left-click + drag** | Box-select your units (prefers soldiers over workers) |
 | **Right-click** | Move / gather / attack / set rally / resume construction |
 | **WASD**, **arrow keys**, or **screen edge** | Pan the camera |
-| **Q / E** or **middle-drag** | Rotate the camera |
+| **Z / C** or **middle-drag** | Rotate the camera |
 | **Mouse wheel** | Zoom |
+| **Q** | Cast all ready abilities in the selection |
+| **Click or tap an ability** | Cast just that skill with every ready unit. The button shows how many are ready or the next cooldown. |
 | **F** | Attack-move |
 | **X** | Stop |
 | **B** | Build menu (workers) · **Esc** cancels |

@@ -272,7 +272,10 @@ export class Controls {
         this.ui.refreshPanel?.();
       }
     }
-    if (k === 'q') { for (const u of this.selectedUnits()) if (u.def.ability) this.game.cmd('ability', { u }); }
+    if (k === 'q' && !e.repeat) {
+      this.game.useSelectedAbility();
+      this.ui.refreshAbilities();
+    }
     if (k === 'p') { this.onPause?.(); }
     // secret codes: type "greene" to summon the Fields of Evil, "scott" for the boss
     this._code = ((this._code || '') + k).slice(-8);
@@ -602,8 +605,8 @@ export class Controls {
         if (this.mouse.y < m) fwd += 1;
         if (this.mouse.y > window.innerHeight - m) fwd -= 1;
       }
-      if (this.keys['q']) this.yawT += dt * 1.8;
-      if (this.keys['e']) this.yawT -= dt * 1.8;
+      if (this.keys['z']) this.yawT += dt * 1.8;
+      if (this.keys['c'] || this.keys['e']) this.yawT -= dt * 1.8;
     }
     if (strafe || fwd) {
       // pan along the camera's true ground basis so directions match the screen at

@@ -1697,8 +1697,12 @@ export class Game {
     return true;
   }
 
-  useSelectedAbility() {
-    for (const u of this.selection) if (u.isUnit && u.owner === 0 && !u.dead) this.useAbility(u);
+  useSelectedAbility(name) {
+    // Keep selection order and the existing per-unit replay/lockstep format.
+    for (const u of this.selection) {
+      if (!u.isUnit || u.owner !== this.localPlayer || u.dead || !u.def.ability || u.abilityCd > 0) continue;
+      if (!name || u.def.ability.name === name) this.cmd('ability', { u });
+    }
   }
 
   // ---- dodgeable boss AoE telegraphs ----
