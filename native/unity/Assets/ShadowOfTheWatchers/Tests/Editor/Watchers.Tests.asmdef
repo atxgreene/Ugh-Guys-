@@ -1,0 +1,6 @@
+{
+  "name": "Watchers.Tests",
+  "references": ["Watchers.Core"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

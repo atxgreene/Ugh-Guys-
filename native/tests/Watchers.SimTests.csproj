@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll</HintPath></Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
+    <Compile Include="../unity/Assets/ShadowOfTheWatchers/Core/*.cs" />
+    <Compile Include="../unity/Assets/ShadowOfTheWatchers/Tests/Editor/Scenarios.cs" />
+    <Compile Include="Program.cs" />
+    <None Include="../unity/Assets/ShadowOfTheWatchers/Resources/BattleData.json" Link="BattleData.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

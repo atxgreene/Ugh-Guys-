@@ -1,0 +1,5 @@
+{
+  "name": "Watchers.Core",
+  "rootNamespace": "Watchers.Core",
+  "noEngineReferences": true
+}
