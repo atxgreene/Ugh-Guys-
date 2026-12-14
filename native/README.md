@@ -49,7 +49,7 @@ The initial layout targets desktop windows of at least 1280×720. Mobile control
 
 ## Verify without Unity
 
-Install the .NET 8 SDK, Node.js, and Python 3. From the repository root:
+Install the .NET 8.0.4xx SDK (8.0.428 or a later servicing patch), Node.js, and Python 3. The root `global.json` selects that SDK even when newer major SDKs are installed, keeping the syntax-check compiler compatible with the net8.0 test runner. From the repository root:
 
 ```sh
 node native/tools/export-data.mjs --check

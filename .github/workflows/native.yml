@@ -6,6 +6,7 @@ on:
     paths:
       - 'native/**'
       - 'src/data.js'
+      - 'global.json'
       - '.github/workflows/native.yml'
   workflow_dispatch:
 

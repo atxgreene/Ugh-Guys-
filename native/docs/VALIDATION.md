@@ -21,6 +21,8 @@ This record covers the initial Unity native source prototype. It separates execu
 
 The VM is Debian 13 x86_64 on an Intel Xeon Platinum 8573C. It had neither Unity Editor nor a license in the checked standard locations. The .NET SDK was installed to execute the engine-independent simulation. No Windows executable was produced. The C# syntax pass does not validate Unity API names, assembly references, shader variants, scenes, or runtime rendering.
 
+The SDK is explicitly selected by the root `global.json`. This prevents a newer SDK preinstalled on a CI runner from supplying compiler assemblies that target a newer runtime than the net8.0 test executable.
+
 ## Simulation benchmark
 
 Release .NET build, 20 Hz simulation, one-second warmup, 600 measured ticks (30 simulated seconds). Each load adds the stated number of high-HP combat units to the standard battlefield so they remain active. There is no Unity rendering in this measurement. Shared VM scheduling and garbage collection can affect the maximum.
