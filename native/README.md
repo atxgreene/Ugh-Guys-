@@ -2,7 +2,7 @@
 
 The River Foothold is the first native battlefield: Covenant workers and soldiers against a Nephilim AI. The browser game remains at the repository root.
 
-**Current validation:** the C# simulation compiles and its 14 gameplay scenarios pass in .NET 8. All Unity C# files pass C# 9 syntax checks. Unity Editor import, Unity API compilation, rendering, input, and Windows player execution have **not** been verified in this VM. This is a source prototype, not a tested downloadable release. See [validation](docs/VALIDATION.md).
+**Current validation:** the C# simulation compiles and its 14 gameplay scenarios pass in .NET 8. The core, runtime, and Editor assemblies also compile against the installed Unity 6000.3.30f1 SDK. Unity Editor import, rendering, input, and Windows player execution have **not** been verified: this VM blocks the local IPC required by Unity's licensing service and display server. Installing the Editor and Windows build module succeeded, but the Editor exits before importing the project. This is a source prototype, not a tested downloadable release. See [validation](docs/VALIDATION.md) and the [installation record](docs/VM-INSTALLATION.md).
 
 ## Open in Unity
 

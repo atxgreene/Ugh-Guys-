@@ -61,12 +61,23 @@ namespace Watchers.Editor
 
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
-            var globals = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineGlobalSettings>(SettingsPath + "/CovenantGlobalSettings.asset");
-            if (!RenderPipelineGlobalSettingsUtils.TryEnsure<UniversalRenderPipelineGlobalSettings, UniversalRenderPipeline>(ref globals, SettingsPath + "/CovenantGlobalSettings.asset", true))
+            var globals = GraphicsSettings.GetSettingsForRenderPipeline<UniversalRenderPipeline>();
+            if (globals == null)
+                globals = AssetDatabase.LoadAssetAtPath<RenderPipelineGlobalSettings>(SettingsPath + "/CovenantGlobalSettings.asset");
+            if (globals == null)
+            {
+                // URP 17.3 keeps its concrete settings type internal. The public
+                // Type-based factory populates and initializes its graphics settings.
+                var globalSettingsType = typeof(UniversalRenderPipeline).Assembly.GetType(
+                    "UnityEngine.Rendering.Universal.UniversalRenderPipelineGlobalSettings", true);
+                globals = RenderPipelineGlobalSettingsUtils.Create(globalSettingsType, SettingsPath + "/CovenantGlobalSettings.asset");
+            }
+            if (globals == null)
                 throw new BuildFailedException("Could not prepare URP global settings.");
+            EditorGraphicsSettings.SetRenderPipelineGlobalSettingsAsset<UniversalRenderPipeline>(globals);
             EditorUtility.SetDirty(renderer);
-            QualitySettings.shadows = ShadowQuality.All;
-            QualitySettings.shadowResolution = ShadowResolution.High;
+            QualitySettings.shadows = UnityEngine.ShadowQuality.All;
+            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.High;
             QualitySettings.vSyncCount = 1;
             // Resource material references keep both dynamically selected shaders in players.
             EnsureMaterial("Lit", "Universal Render Pipeline/Lit");

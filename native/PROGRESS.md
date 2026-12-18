@@ -6,13 +6,13 @@ The first Unity project and Covenant skirmish source now live in `native/unity`.
 
 ## Verification boundary
 
-The .NET core was compiled and gameplay scenarios executed in the development VM. Unity-facing files were parsed for C# syntax and inspected against official API sources. No activated Unity Editor was available. Unity import, API compilation, rendering, Unity JSON tests, Windows builds, and standalone playtesting are pending. There is no downloadable native executable from this checkpoint.
+The .NET core was compiled and gameplay scenarios executed in the development VM. On December 17, 2026, Unity 6000.3.30f1 and Windows Mono build support were installed and verified. The core, runtime, and Editor assemblies also compiled against the installed SDK using its Roslyn compiler. This caught and fixed URP setup API errors. This SDK check does not perform Unity package resolution, scene import, shader compilation, or playtesting.
 
-The VM had no Unity installation or license at the checked standard locations. Unity Personal activation requires Unity Hub sign-in. No user credentials or activation were requested, and no license bypass was attempted. The source work does not depend on that activation.
+The actual Editor launch exits with code 199 because the VM rejects the local Unix sockets needed by Unity's licensing service. The display server cannot open its local sockets either. Permission escalation is disabled. Unity CLI 1.4.0 was installed with telemetry disabled; its browser sign-in was cancelled once the VM restriction was confirmed. No license was activated. Signing in alone cannot fix this host restriction. See [VM-INSTALLATION.md](docs/VM-INSTALLATION.md) for the evidence and installed paths. There is still no native executable, gameplay screenshot, or gameplay video from this checkpoint.
 
 ## Exact continuation
 
-1. Fetch this branch and add `native/unity` to an activated Unity 6000.3.30f1 Editor with Windows Build Support (Mono).
+1. Use a Windows machine or build runner that permits Unity's normal licensing and local IPC services. Fetch this branch and add `native/unity` to an activated Unity 6000.3.30f1 Editor with Windows Build Support (Mono). Do not repeat the download in this restricted VM expecting that to resolve the launch failure.
 2. Let import finish, use **Watchers → Open Battlefield**, and fix any Editor compile/import issues before treating the project as runnable.
 3. Run the Unity EditMode scenarios, then the full native acceptance checklist in `docs/ACCEPTANCE.md`.
 4. Run `native/tools/build.ps1`, launch the real player, and collect the rendered benchmarks. Attach the ZIP, SHA-256, and actual gameplay captures to the review.

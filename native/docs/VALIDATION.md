@@ -12,14 +12,19 @@ This record covers the initial Unity native source prototype. It separates execu
 | Shell build script syntax | Passed |
 | Existing browser production build | Passed |
 | Existing browser counter-balance audit | Passed |
-| Unity package resolution and Editor API compilation | Not run |
+| Core, runtime, and Editor C# compiled against installed Unity SDK | Passed on December 17, 2026; fixed URP settings visibility and shadow enum ambiguity |
+| Unity Editor and Windows Mono module installation | Passed; official archive sizes and MD5 values verified |
+| Actual Editor startup and project import | Blocked before import; licensing IPC fails, exit 199 |
+| Unity package resolution, assembly-definition graph, and shader compilation | Not run |
 | Unity EditMode scenarios with `JsonUtility` | Not run |
 | Unity rendering, UI, input, and audio | Not run |
 | Windows player build and execution | Not run |
 | PowerShell packaging on Windows | Not run |
 | Rendered FPS / GPU performance | Not measured |
 
-The VM is Debian 13 x86_64 on an Intel Xeon Platinum 8573C. It had neither Unity Editor nor a license in the checked standard locations. The .NET SDK was installed to execute the engine-independent simulation. No Windows executable was produced. The C# syntax pass does not validate Unity API names, assembly references, shader variants, scenes, or runtime rendering.
+The initial simulation checks used Debian 13 x86_64 on an Intel Xeon Platinum 8573C, without Unity installed. On December 17, 2026, the official Unity Editor and Windows build module were installed. The current VM denies Unix socket creation, which prevents both Unity licensing IPC and display startup. The Editor exits before importing the project. No Windows executable or gameplay capture was produced. See [VM-INSTALLATION.md](VM-INSTALLATION.md).
+
+The additional SDK check used the installed Editor's Roslyn compiler, .NET Standard 2.1 references, Unity module assemblies, and its bundled URP template assemblies. It compiled `Watchers.Core`, `Watchers.Runtime`, and `Watchers.Editor` separately as C# 9 libraries with no compiler errors. The bundled URP package is 17.3.0. This is a C# API check, not a successful Editor import: package resolution, actual assembly-definition references, scene serialization, shader variants, Unity tests, and runtime behavior still need validation.
 
 The SDK is explicitly selected by the root `global.json`. This prevents a newer SDK preinstalled on a CI runner from supplying compiler assemblies that target a newer runtime than the net8.0 test executable.
 
