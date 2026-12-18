@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 75
     concurrency:
       group: native-player-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: true
     env:
       DO_NOT_TRACK: '1'
       UNITY_NO_CLI_INVOKED_TELEMETRY: '1'
@@ -40,8 +40,6 @@ jobs:
         run: dotnet run --project native/tests/Watchers.SimTests.csproj -c Release
       - name: Install official Unity CLI
         run: ./native/tools/ci-player.ps1 InstallCli
-      - name: Install pinned Unity Editor and Windows support
-        run: ./native/tools/ci-player.ps1 InstallEditor
       - name: Start secure Unity browser sign-in
         run: ./native/tools/ci-player.ps1 StartAuth
       - name: Publish this runner's sign-in link
@@ -51,9 +49,13 @@ jobs:
           path: native/unity/Builds/SignIn/UNITY-SIGN-IN.txt
           retention-days: 1
           if-no-files-found: error
-      - name: Wait for Unity sign-in and activate Personal license
+      - name: Wait for Unity sign-in
         timeout-minutes: 15
         run: ./native/tools/ci-player.ps1 WaitAuth
+      - name: Install pinned Unity Editor and Windows support
+        run: ./native/tools/ci-player.ps1 InstallEditor
+      - name: Activate temporary Personal license
+        run: ./native/tools/ci-player.ps1 Activate
       - name: Import, test, and build Windows player
         timeout-minutes: 35
         run: ./native/tools/ci-player.ps1 Build

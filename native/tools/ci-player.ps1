@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('InstallCli','InstallEditor','StartAuth','WaitAuth','Build','Capture','Package','Diagnostics','Cleanup')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('InstallCli','InstallEditor','StartAuth','WaitAuth','Activate','Build','Capture','Package','Diagnostics','Cleanup')][string]$Phase)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -74,14 +74,15 @@ switch ($Phase) {
         Set-Content (Join-Path $auth 'pid.txt') $process.Id
         $url = $null
         for ($i = 0; $i -lt 90; $i++) {
-            if (Test-Path $stdout) {
-                # Start-Process creates the redirected file before the CLI writes.
-                # Get-Content returns null for that initial empty file.
-                $output = [string](Get-Content $stdout -Raw)
-                $match = [regex]::Match($output, 'https://services\.api\.unity\.com/app-linking/\S+')
-                if ($match.Success) { $url = $match.Value; break }
+            # The official CLI writes its browser URL to stderr. Read both
+            # streams, including the initially empty redirected files.
+            $output = ''
+            foreach ($file in @($stdout, $stderr)) {
+                if (Test-Path $file) { $output += [string](Get-Content $file -Raw) + "`n" }
             }
-            if ($process.HasExited) { throw 'Unity sign-in stopped before producing a browser URL. Private auth logs were not uploaded.' }
+            $match = [regex]::Match($output, 'https://services\.api\.unity\.com/app-linking/[^\s"<>]+')
+            if ($match.Success) { $url = $match.Value; break }
+            if ($process.HasExited) { throw "Unity sign-in stopped (exit $($process.ExitCode)) before producing a browser URL. Private auth logs were not uploaded." }
             Start-Sleep -Seconds 1
         }
         if (-not $url) { throw 'Unity did not produce a sign-in URL within 90 seconds.' }
@@ -110,6 +111,9 @@ switch ($Phase) {
             Start-Sleep -Seconds 5
         }
         if (-not $signedIn) { throw 'Unity account sign-in was not completed. Rerun this job for a fresh sign-in link.' }
+        Write-Output 'Unity account sign-in completed. Installing the Editor next.'
+    }
+    Activate {
         & $cli license activate --personal --accept-eula --non-interactive *> (Join-Path $auth 'license.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Unity Personal activation failed. License details remain private; no executable was produced.' }
         Set-Content (Join-Path $auth 'activated.txt') 'true'
