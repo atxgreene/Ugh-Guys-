@@ -12,6 +12,8 @@ The actual Editor launch exits with code 199 because the VM rejects the local Un
 
 ## Exact continuation
 
+On the hosted Windows 2025 runner, all 14 core scenarios and installation of the official Unity 6000.3.30f1 Editor have succeeded. The account handoff uses a single Node action to keep the CLI login process and its input pipe alive while publishing the authorization URL through GitHub's official artifact library. That helper was also exercised against the real CLI locally with artifact transport stubbed: it received the URL and stayed alive awaiting sign-in. The current Windows run still requires the user's Unity browser sign-in before activation, Editor validation, a player build, and gameplay capture can finish.
+
 The next execution route is the **Native Windows player** GitHub Actions workflow. It includes account sign-in, Editor import, EditMode tests, Windows packaging, and an actual standalone capture sequence. See [WINDOWS-CI.md](docs/WINDOWS-CI.md). The added runtime capture code passes SDK compilation; all 14 shared scenarios pass in an additional local .NET 6 harness using the installed SDK runtime, and the demonstration's construction/training timing was checked. The hosted workflow and its graphics capture still need to execute successfully before a native download can be delivered.
 
 1. Use a Windows machine or build runner that permits Unity's normal licensing and local IPC services. Fetch this branch and add `native/unity` to an activated Unity 6000.3.30f1 Editor with Windows Build Support (Mono). Do not repeat the download in this restricted VM expecting that to resolve the launch failure.

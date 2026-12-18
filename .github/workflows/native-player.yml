@@ -7,6 +7,7 @@ on:
     paths:
       - 'native/**'
       - '.github/workflows/native-player.yml'
+      - '.github/actions/unity-sign-in/**'
 
 permissions:
   contents: read
@@ -40,18 +41,12 @@ jobs:
         run: dotnet run --project native/tests/Watchers.SimTests.csproj -c Release
       - name: Install official Unity CLI
         run: ./native/tools/ci-player.ps1 InstallCli
-      - name: Start secure Unity browser sign-in
-        run: ./native/tools/ci-player.ps1 StartAuth
-      - name: Publish this runner's sign-in link
-        uses: actions/upload-artifact@v4
-        with:
-          name: unity-sign-in-${{ github.run_id }}-${{ github.run_attempt }}
-          path: native/unity/Builds/SignIn/UNITY-SIGN-IN.txt
-          retention-days: 1
-          if-no-files-found: error
-      - name: Wait for Unity sign-in
+      - name: Install official GitHub artifact helper
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .github/actions/unity-sign-in
+      - name: Publish Unity link and wait for browser sign-in
         timeout-minutes: 15
-        run: ./native/tools/ci-player.ps1 WaitAuth
+        uses: ./.github/actions/unity-sign-in
       - name: Install pinned Unity Editor and Windows support
         run: ./native/tools/ci-player.ps1 InstallEditor
       - name: Activate temporary Personal license

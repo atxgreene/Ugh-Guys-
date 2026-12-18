@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('InstallCli','InstallEditor','StartAuth','WaitAuth','Activate','Build','Capture','Package','Diagnostics','Cleanup')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('InstallCli','InstallEditor','Activate','Build','Capture','Package','Diagnostics','Cleanup')][string]$Phase)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -63,55 +63,6 @@ switch ($Phase) {
         & $cli editors add $editor --non-interactive
         if ($LASTEXITCODE -ne 0) { throw 'Could not register the Editor for licensing.' }
         & $editor -version
-    }
-    StartAuth {
-        New-Item -ItemType Directory -Force $auth | Out-Null
-        $stdout = Join-Path $auth 'stdout.txt'
-        $stderr = Join-Path $auth 'stderr.txt'
-        # CLI owns OAuth/PKCE and the OS credential store. Only the browser
-        # authorization URL is shared. Tokens and account details stay private.
-        $process = Start-Process $cli -ArgumentList @('auth','login','--non-interactive') -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-        Set-Content (Join-Path $auth 'pid.txt') $process.Id
-        $url = $null
-        for ($i = 0; $i -lt 90; $i++) {
-            # The official CLI writes its browser URL to stderr. Read both
-            # streams, including the initially empty redirected files.
-            $output = ''
-            foreach ($file in @($stdout, $stderr)) {
-                if (Test-Path $file) { $output += [string](Get-Content $file -Raw) + "`n" }
-            }
-            $match = [regex]::Match($output, 'https://services\.api\.unity\.com/app-linking/[^\s"<>]+')
-            if ($match.Success) { $url = $match.Value; break }
-            if ($process.HasExited) { throw "Unity sign-in stopped (exit $($process.ExitCode)) before producing a browser URL. Private auth logs were not uploaded." }
-            Start-Sleep -Seconds 1
-        }
-        if (-not $url) { throw 'Unity did not produce a sign-in URL within 90 seconds.' }
-        $dir = Join-Path $builds 'SignIn'
-        New-Item -ItemType Directory -Force $dir | Out-Null
-        @(
-            'Sign in to Unity to activate the temporary Windows build runner.'
-            'Use your own Unity account. This workflow activates Unity Personal; it does not purchase a license.'
-            'This link expires. If sign-in has timed out, rerun the failed GitHub Actions job for a fresh link.'
-            ''
-            $url
-            ''
-            "Repository commit: $env:GITHUB_SHA"
-            "Workflow run: $env:GITHUB_RUN_ID / attempt $env:GITHUB_RUN_ATTEMPT"
-        ) | Set-Content (Join-Path $dir 'UNITY-SIGN-IN.txt')
-        'Unity browser sign-in is ready. Download the unity-sign-in artifact and open its link.' | Add-Content $env:GITHUB_STEP_SUMMARY
-    }
-    WaitAuth {
-        $signedIn = $false
-        for ($i = 0; $i -lt 168; $i++) {
-            # Suppress account names/email from public workflow output.
-            & $cli auth status --json --non-interactive *> (Join-Path $auth 'status.json')
-            if ($LASTEXITCODE -eq 0) { $signedIn = $true; break }
-            $pidValue = [int](Get-Content (Join-Path $auth 'pid.txt'))
-            if (-not (Get-Process -Id $pidValue -ErrorAction SilentlyContinue)) { break }
-            Start-Sleep -Seconds 5
-        }
-        if (-not $signedIn) { throw 'Unity account sign-in was not completed. Rerun this job for a fresh sign-in link.' }
-        Write-Output 'Unity account sign-in completed. Installing the Editor next.'
     }
     Activate {
         & $cli license activate --personal --accept-eula --non-interactive *> (Join-Path $auth 'license.txt')
