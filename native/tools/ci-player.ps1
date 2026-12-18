@@ -92,15 +92,15 @@ switch ($Phase) {
         $fresh = Join-Path $work 'ExtractedPlayer'
         Expand-Archive -Path $zip -DestinationPath $fresh -Force
         New-Item -ItemType Directory -Force $captures | Out-Null
-        $playerArgs = @('-force-d3d11','-force-driver-type-warp','-screen-width','1280','-screen-height','720','-screen-fullscreen','0','-watchersCapture',$captures,'-logFile',(Join-Path $logs 'player.log'))
+        $playerArgs = @('-force-d3d11','-force-driver-type-warp','-screen-width','1024','-screen-height','720','-screen-fullscreen','0','-watchersCapture',$captures,'-logFile',(Join-Path $logs 'player.log'))
         $quoted = $playerArgs | ForEach-Object { '"' + $_.Replace('"','\"') + '"' }
         $process = Start-Process (Join-Path $fresh 'ShadowOfTheWatchers.exe') -ArgumentList $quoted -PassThru
         if (-not $process.WaitForExit(600000)) { $process.Kill($true); throw 'Windows gameplay capture timed out.' }
-        if ($process.ExitCode -ne 0) { throw "Windows player exited $($process.ExitCode). Check player.log and capture-report.json." }
         $report = Get-Content (Join-Path $captures 'capture-report.json') -Raw | ConvertFrom-Json
-        if (-not $report.passed -or $report.platform -ne 'WindowsPlayer') { throw 'Windows gameplay capture did not pass.' }
         $report | Add-Member -NotePropertyName sourceCommit -NotePropertyValue $env:GITHUB_SHA
         $report | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $captures 'capture-report.json')
+        if ($process.ExitCode -ne 0) { throw "Windows player exited $($process.ExitCode). Check player.log and capture-report.json." }
+        if (-not $report.passed -or $report.platform -ne 'WindowsPlayer') { throw 'Windows gameplay capture did not pass.' }
         Write-Output "Windows player captured $($report.frames) actual rendered frames."
     }
     Package {
@@ -124,7 +124,7 @@ switch ($Phase) {
             'Extract the entire Windows ZIP, then run ShadowOfTheWatchers.exe.'
             'The MP4 contains actual Windows player frames from an automated, scripted scenario.'
             'It demonstrates economy, construction, training, staged combat and save restoration.'
-            'Capture uses software rendering and fixed simulation steps, and has no audio track.'
+            'Capture uses software rendering at 1024x720 and fixed simulation steps, and has no audio track.'
             'It is not an FPS benchmark or a complete manual input/acceptance playtest.'
             'One Covenant skirmish; no full campaign, Watcher roster or multiplayer yet.'
         ) | Set-Content (Join-Path $delivery 'BUILD-NOTES.txt')

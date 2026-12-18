@@ -69,6 +69,17 @@ jobs:
       - name: Prepare diagnostics without account details
         if: always()
         run: ./native/tools/ci-player.ps1 Diagnostics
+      - name: Preserve player and captured frames when verification fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-review-needed-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            native/unity/Builds/ShadowOfTheWatchers-Windows-x64.zip
+            native/unity/Builds/Captures/*.png
+            native/unity/Builds/Captures/frames/*.png
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Upload build and player diagnostics
         if: always()
         uses: actions/upload-artifact@v4

@@ -31,6 +31,8 @@ The workflow publishes this artifact only after the extracted executable complet
 
 The opt-in `-watchersCapture <output-directory>` argument starts a scripted sequence in the real player. It gathers resources, cooperatively constructs a barracks, trains a spearman, stages a Covenant/Nephilim clash, uses Nimrod's ability, writes a save to disk, restores it, and continues simulating. It checks for unsupported shaders, logged errors, actual construction/training, combat damage or deaths, and save preservation. Every video frame comes from `ScreenCapture.CaptureScreenshotAsTexture`, including the real HUD.
 
-Staged troops are spawned explicitly for the demonstration; this is not a claimed natural campaign playthrough. The export uses fixed simulation steps at 15 frames per second, and the CI machine uses Direct3D WARP software rendering. Video frame rate is not measured gameplay performance. Keyboard/mouse interaction, audio, and the full [manual acceptance checklist](ACCEPTANCE.md) remain separate checks.
+Staged troops are spawned explicitly for the demonstration; this is not a claimed natural campaign playthrough. The export uses fixed simulation steps at 15 frames per second and 1024×720, and the CI machine uses Direct3D WARP software rendering. The hosted desktop clamped the initial 1280-pixel request to 1024 pixels; normal player windows remain resizable. Video frame rate is not measured gameplay performance. Keyboard/mouse interaction, audio, and the full [manual acceptance checklist](ACCEPTANCE.md) remain separate checks.
+
+If verification fails after a player or frames exist, the `native-review-needed` artifact retains those files for three days for diagnosis. It is not a verified release and must be reviewed alongside the capture report and logs.
 
 Normal launches start the game menu and do not enable capture, staged troops, fixed capture timing, or automatic exit.
