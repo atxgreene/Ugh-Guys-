@@ -72,6 +72,8 @@ Complete the [native acceptance checklist](docs/ACCEPTANCE.md) before reporting 
 
 ## Build a Windows download
 
+The **Native Windows player** GitHub Actions workflow can build, launch, and capture the Windows executable on a compatible hosted machine. It pauses for Unity browser sign-in on that temporary runner. Successful runs publish the Windows ZIP, actual screenshots/video, checksums, and test evidence. See [WINDOWS-CI.md](docs/WINDOWS-CI.md) for activation, triggers, and the limits of automated capture. An installed workflow is not a completed or verified player build.
+
 On Windows, from the repository root:
 
 ```powershell

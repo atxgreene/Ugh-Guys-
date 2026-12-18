@@ -7,7 +7,7 @@ using Watchers.Core;
 
 namespace Watchers.Unity
 {
-    public sealed class NativeGame : MonoBehaviour
+    public sealed partial class NativeGame : MonoBehaviour
     {
         public Battle Game { get; private set; }
 
@@ -64,6 +64,8 @@ namespace Watchers.Unity
                 int index = Array.IndexOf(args, "-watchersBenchmark");
                 if (index >= 0 && index + 1 < args.Length && int.TryParse(args[index + 1], out benchmarkCount))
                     StartBenchmark(Mathf.Clamp(benchmarkCount, 1, 500));
+                else
+                    ConfigureCapture(args);
             }
             catch (Exception e)
             {
@@ -99,13 +101,14 @@ namespace Watchers.Unity
         {
             if (fatal != "" || Game == null)
                 return;
-            float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+            float frameDelta = captureActive ? 1f / CaptureFrameRate : Time.unscaledDeltaTime;
+            float dt = Mathf.Min(frameDelta, .1f);
             toastTime -= dt;
-            if (!menu)
+            if (!menu && !captureActive)
                 ReadInput(dt);
             if (!menu && !paused && intro > 0)
             {
-                intro = Mathf.Max(0, intro - Time.unscaledDeltaTime);
+                intro = Mathf.Max(0, intro - frameDelta);
                 if (Input.anyKeyDown)
                     intro = 0;
             }
@@ -113,7 +116,7 @@ namespace Watchers.Unity
             simWatch.Restart();
             if (!menu && !paused && intro <= 0 && !Game.Over)
             {
-                accumulator = Mathf.Min(accumulator + Time.unscaledDeltaTime, .25f);
+                accumulator = Mathf.Min(accumulator + frameDelta, .25f);
                 int steps = 0;
                 while (accumulator >= Battle.Tick && steps++ < 5)
                 {
@@ -551,6 +554,8 @@ namespace Watchers.Unity
             else if (help)
                 HelpPanel();
             DrawToast();
+            if (captureActive)
+                GUI.Label(new Rect(18, 56, Screen.width - 36, 24), "SCRIPTED GAMEPLAY DEMO  ·  " + captureCaption, small);
         }
 
         void Menu()

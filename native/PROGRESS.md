@@ -12,6 +12,8 @@ The actual Editor launch exits with code 199 because the VM rejects the local Un
 
 ## Exact continuation
 
+The next execution route is the **Native Windows player** GitHub Actions workflow. It includes account sign-in, Editor import, EditMode tests, Windows packaging, and an actual standalone capture sequence. See [WINDOWS-CI.md](docs/WINDOWS-CI.md). The added runtime capture code passes SDK compilation; all 14 shared scenarios pass in an additional local .NET 6 harness using the installed SDK runtime, and the demonstration's construction/training timing was checked. The hosted workflow and its graphics capture still need to execute successfully before a native download can be delivered.
+
 1. Use a Windows machine or build runner that permits Unity's normal licensing and local IPC services. Fetch this branch and add `native/unity` to an activated Unity 6000.3.30f1 Editor with Windows Build Support (Mono). Do not repeat the download in this restricted VM expecting that to resolve the launch failure.
 2. Let import finish, use **Watchers → Open Battlefield**, and fix any Editor compile/import issues before treating the project as runnable.
 3. Run the Unity EditMode scenarios, then the full native acceptance checklist in `docs/ACCEPTANCE.md`.
