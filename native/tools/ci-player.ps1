@@ -75,7 +75,10 @@ switch ($Phase) {
         $url = $null
         for ($i = 0; $i -lt 90; $i++) {
             if (Test-Path $stdout) {
-                $match = [regex]::Match((Get-Content $stdout -Raw), 'https://services\.api\.unity\.com/app-linking/\S+')
+                # Start-Process creates the redirected file before the CLI writes.
+                # Get-Content returns null for that initial empty file.
+                $output = [string](Get-Content $stdout -Raw)
+                $match = [regex]::Match($output, 'https://services\.api\.unity\.com/app-linking/\S+')
                 if ($match.Success) { $url = $match.Value; break }
             }
             if ($process.HasExited) { throw 'Unity sign-in stopped before producing a browser URL. Private auth logs were not uploaded.' }
