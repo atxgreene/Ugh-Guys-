@@ -1,0 +1,41 @@
+name: Native simulation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - 'src/data.js'
+      - 'global.json'
+      - '.github/workflows/native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check browser data parity
+        run: node native/tools/export-data.mjs --check
+      - name: Verify bundled terrain assets
+        run: python3 native/tools/verify-assets.py
+      - name: Check Unity asset metadata
+        run: python3 native/tools/metadata.py --check
+      - name: Verify script syntax and failed-process evidence retention
+        shell: pwsh
+        run: ./native/tests/Workflow.Tests.ps1
+      - name: Compile simulation, check C# syntax, and run gameplay scenarios
+        run: dotnet run --project native/tests/Watchers.SimTests.csproj -c Release
+
+# This job validates the engine-independent C# simulation. It does not claim
+# to import Unity, render the scene, or produce a Windows player. Those checks
+# require an installed, activated Editor and the appropriate build module.

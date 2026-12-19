@@ -95,6 +95,8 @@ Right-click the minimap to order moves; left-click/drag it to pan the camera.
 
 ## Run locally
 
+The new [Unity native prototype](native/README.md) lives in `native/unity`. Its C# gameplay core is tested separately; Unity import and a Windows player build still need verification with an activated Editor. The commands below run the browser game.
+
 ```bash
 git clone https://github.com/atxgreene/Ugh-Guys-.git
 cd Ugh-Guys-

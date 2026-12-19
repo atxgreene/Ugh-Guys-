@@ -1,0 +1,5 @@
+{
+  "name": "Watchers.Editor",
+  "references": ["Watchers.Core", "Watchers.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Core.Editor"],
+  "includePlatforms": ["Editor"]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "watchers-unity-sign-in",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": { "@actions/artifact": "2.3.2" }
+}

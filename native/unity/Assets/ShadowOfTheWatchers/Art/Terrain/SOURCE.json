@@ -1,0 +1,27 @@
+{
+  "name": "Rocky Trail 02",
+  "author": "Amal Kumar",
+  "source": "https://polyhaven.com/a/rocky_trail_02",
+  "license": "CC0-1.0",
+  "licenseURL": "https://polyhaven.com/license",
+  "maps": [
+    {
+      "file": "rocky_trail_02_diff_2k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocky_trail_02/rocky_trail_02_diff_2k.jpg",
+      "sha256": "d755ac6c70729afce6bb78b9a265d16bdf599ece64f4f079d681433e77bb24a9",
+      "bytes": 3513677
+    },
+    {
+      "file": "rocky_trail_02_nor_gl_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_trail_02/rocky_trail_02_nor_gl_1k.png",
+      "sha256": "00e0751726b1acb6c4e829102bd2bd3ec1810c8200b2f9f9f8bb7d1bec6f1cee",
+      "bytes": 6063689
+    },
+    {
+      "file": "rocky_trail_02_ao_2k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocky_trail_02/rocky_trail_02_ao_2k.jpg",
+      "sha256": "55375998b189710b1f980fcbd85fee623350a362136b5b5060ce9acc7eac8570",
+      "bytes": 3824074
+    }
+  ]
+}

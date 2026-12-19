@@ -1,0 +1,5 @@
+{
+  "name": "Watchers.Runtime",
+  "rootNamespace": "Watchers.Unity",
+  "references": ["Watchers.Core", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"]
+}

@@ -1,0 +1,95 @@
+name: Native Windows player
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['unity/native-vertical-slice']
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-player.yml'
+      - '.github/actions/unity-sign-in/**'
+
+permissions:
+  contents: read
+
+jobs:
+  player:
+    # Source edits do not repeatedly consume runner time or request sign-in.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[native-build]')
+    runs-on: windows-2025
+    timeout-minutes: 75
+    concurrency:
+      group: native-player-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      DO_NOT_TRACK: '1'
+      UNITY_NO_CLI_INVOKED_TELEMETRY: '1'
+      UNITY_NO_CRASH_REPORT: '1'
+      UNITY_NO_UPDATE_CHECK: '1'
+      UNITY_NO_CLOUD: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Validate shared gameplay core
+        run: dotnet run --project native/tests/Watchers.SimTests.csproj -c Release
+      - name: Install official Unity CLI
+        run: ./native/tools/ci-player.ps1 InstallCli
+      - name: Install official GitHub artifact helper
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .github/actions/unity-sign-in
+      - name: Publish Unity link and wait for browser sign-in
+        timeout-minutes: 15
+        uses: ./.github/actions/unity-sign-in
+      - name: Install pinned Unity Editor and Windows support
+        run: ./native/tools/ci-player.ps1 InstallEditor
+      - name: Activate temporary Personal license
+        run: ./native/tools/ci-player.ps1 Activate
+      - name: Import, test, and build Windows player
+        timeout-minutes: 35
+        run: ./native/tools/ci-player.ps1 Build
+      - name: Launch Windows player and capture actual gameplay
+        timeout-minutes: 12
+        run: ./native/tools/ci-player.ps1 Capture
+      - name: Package verified player and capture evidence
+        run: ./native/tools/ci-player.ps1 Package
+      - name: Upload Windows download and gameplay
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowOfTheWatchers-Windows-${{ github.sha }}
+          path: native/unity/Builds/Deliverables/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Prepare diagnostics without account details
+        if: always()
+        run: ./native/tools/ci-player.ps1 Diagnostics
+      - name: Preserve player and captured frames when verification fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-review-needed-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            native/unity/Builds/ShadowOfTheWatchers-Windows-x64.zip
+            native/unity/Builds/Captures/*.png
+            native/unity/Builds/Captures/frames/*.png
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Upload build and player diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            native/unity/Builds/Diagnostics/
+            native/unity/Builds/Captures/capture-report.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Return temporary license and clear sign-in
+        if: always()
+        run: ./native/tools/ci-player.ps1 Cleanup

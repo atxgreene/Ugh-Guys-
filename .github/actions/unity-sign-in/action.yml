@@ -1,0 +1,5 @@
+name: Unity browser sign-in
+description: Keep the official Unity login process alive while publishing its browser link.
+runs:
+  using: node24
+  main: index.cjs
