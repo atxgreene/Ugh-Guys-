@@ -45,6 +45,7 @@ namespace Watchers.Core
             Data = data;
             State = snapshot;
             ValidateSnapshot();
+            RiverStory.Normalize(State);
             foreach (var a in State.actors)
                 actors.Add(a.id, a);
             Nav.Rebuild(State.actors, Data);
@@ -508,6 +509,7 @@ namespace Watchers.Core
                 State.winner = 1;
             else if (Home(1) == null)
                 State.winner = 0;
+            RiverStory.Step(this, dt);
         }
 
         void UpdateBuilding(Actor a, float dt)

@@ -25,6 +25,8 @@ for path in sorted(root.rglob('*')):
             body = 'AssemblyDefinitionImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n'
         elif path.suffix == '.json':
             body = 'TextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n'
+        elif path.suffix.lower() in ('.png', '.jpg', '.jpeg'):
+            body = 'TextureImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n'
         else:
             body = 'DefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n'
         meta.write_text('\n'.join(line.rstrip() for line in (prefix + body).splitlines()) + '\n')

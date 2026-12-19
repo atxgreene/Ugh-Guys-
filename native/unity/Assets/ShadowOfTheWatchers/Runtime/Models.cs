@@ -33,6 +33,19 @@ namespace Watchers.Unity
                 enableInstancing = true
             };
             m.SetFloat("_Smoothness", .2f);
+            if (color == bronze)
+            {
+                m.SetFloat("_Metallic", .72f);
+                m.SetFloat("_Smoothness", .42f);
+            }
+            else if (color == stone || color == ash)
+                m.SetFloat("_Smoothness", .08f);
+            else if (color.r > .9f && color.g < .75f && color.b < .25f)
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", color * 2.2f);
+            }
+
             materials[color] = m;
             return m;
         }

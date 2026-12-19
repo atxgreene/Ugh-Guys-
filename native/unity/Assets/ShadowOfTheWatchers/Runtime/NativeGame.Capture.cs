@@ -19,7 +19,6 @@ namespace Watchers.Unity
         int demoBarracks, demoHero, initialSpearmen;
         bool demoTrainingQueued;
         readonly CaptureReport captureReport = new CaptureReport();
-
         void ConfigureCapture(string[] args)
         {
             int index = Array.IndexOf(args, "-watchersCapture");
@@ -40,6 +39,8 @@ namespace Watchers.Unity
             captureReport.gpu = SystemInfo.graphicsDeviceName;
             captureReport.graphicsApi = SystemInfo.graphicsDeviceType.ToString();
             captureReport.fps = CaptureFrameRate;
+            captureReport.quality = RiverAtmosphere.Presets[visualQuality];
+            captureReport.shadows = shadows;
             captureReport.scenario = "Scripted demonstration: standard economy and construction, then staged armies using normal combat rules. Fixed simulation steps for video export; not a performance benchmark.";
             StartCoroutine(CaptureGameplay());
         }
@@ -69,6 +70,7 @@ namespace Watchers.Unity
                         if (!demoTrainingQueued)
                             throw new InvalidOperationException("Demo training failed: " + Game.LastError);
                     }
+
                     if (frame == 24 * CaptureFrameRate)
                         ArrangeCombat();
                     if (frame == 32 * CaptureFrameRate && Game.Get(demoHero) != null)
@@ -79,7 +81,6 @@ namespace Watchers.Unity
                         VerifyMaterials();
                     if (frame < 24 * CaptureFrameRate)
                         yaw = 35 + frame * .008f;
-
                     var texture = ScreenCapture.CaptureScreenshotAsTexture();
                     if (texture == null)
                         throw new InvalidOperationException("The player returned no screenshot.");
@@ -90,7 +91,11 @@ namespace Watchers.Unity
                         captureReport.height = texture.height;
                         png = texture.EncodeToPNG();
                     }
-                    finally { Destroy(texture); }
+                    finally
+                    {
+                        Destroy(texture);
+                    }
+
                     File.WriteAllBytes(Path.Combine(captureDirectory, "frames", frame.ToString("D5") + ".png"), png);
                     if (frame == 5 * CaptureFrameRate)
                         File.WriteAllBytes(Path.Combine(captureDirectory, "01-river-foothold.png"), png);
@@ -105,6 +110,7 @@ namespace Watchers.Unity
                     captureErrors.Add(e.Message);
                     failed = true;
                 }
+
                 if (failed)
                     break;
             }
@@ -113,9 +119,7 @@ namespace Watchers.Unity
             captureReport.errors = captureErrors.ToArray();
             // Hosted Windows desktops can clamp a window to 1024 pixels wide.
             // This affects the CI demo only; normal player windows are resizable.
-            captureReport.passed = captureReport.frames == CaptureFrames && captureReport.width >= 1024 && captureReport.height >= 720
-                && captureReport.constructionCompleted && captureReport.trainingCompleted
-                && captureReport.combatObserved && captureReport.saveRoundTrip && captureErrors.Count == 0;
+            captureReport.passed = captureReport.frames == CaptureFrames && captureReport.width >= 1024 && captureReport.height >= 720 && captureReport.constructionCompleted && captureReport.trainingCompleted && captureReport.combatObserved && captureReport.saveRoundTrip && captureErrors.Count == 0;
             File.WriteAllText(Path.Combine(captureDirectory, "capture-report.json"), JsonUtility.ToJson(captureReport, true));
             Application.Quit(captureReport.passed ? 0 : 1);
         }
@@ -135,6 +139,7 @@ namespace Watchers.Unity
                 var node = Game.State.nodes.Where(n => n.type == i - 3).OrderBy(n => Point.Distance(workers[i].pos, n.pos)).First();
                 Game.Issue(0, workers[i].id, Order.Gather, node.pos, node.id);
             }
+
             selection.Clear();
             selection.Add(barracks.id);
             focus = new Vector3(27, 0, 28);
@@ -156,6 +161,7 @@ namespace Watchers.Unity
                 Game.Issue(0, ally.id, Order.AttackMove, new Point(59, 60));
                 Game.Issue(1, enemy.id, Order.AttackMove, new Point(53, 56));
             }
+
             var hero = Game.Spawn(0, "hero_nimrod", new Point(53, 52));
             demoHero = hero.id;
             demoArmy.Add(hero.id);
@@ -200,7 +206,8 @@ namespace Watchers.Unity
         {
             public bool passed, constructionCompleted, trainingCompleted, combatObserved, saveRoundTrip;
             public int frames, fps, width, height;
-            public string unityVersion, platform, gpu, graphicsApi, scenario;
+            public string unityVersion, platform, gpu, graphicsApi, scenario, quality;
+            public bool shadows;
             public string[] errors;
         }
     }

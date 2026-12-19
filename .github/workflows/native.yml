@@ -26,8 +26,13 @@ jobs:
           node-version: 20
       - name: Check browser data parity
         run: node native/tools/export-data.mjs --check
+      - name: Verify bundled terrain assets
+        run: python3 native/tools/verify-assets.py
       - name: Check Unity asset metadata
         run: python3 native/tools/metadata.py --check
+      - name: Verify script syntax and failed-process evidence retention
+        shell: pwsh
+        run: ./native/tests/Workflow.Tests.ps1
       - name: Compile simulation, check C# syntax, and run gameplay scenarios
         run: dotnet run --project native/tests/Watchers.SimTests.csproj -c Release
 

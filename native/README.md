@@ -2,7 +2,9 @@
 
 The River Foothold is the first native battlefield: Covenant workers and soldiers against a Nephilim AI. The browser game remains at the repository root.
 
-**Current validation:** the C# simulation compiles and its 14 gameplay scenarios pass in .NET 8. The core, runtime, and Editor assemblies also compile against the installed Unity 6000.3.30f1 SDK. Unity Editor import, rendering, input, and Windows player execution have **not** been verified: this VM blocks the local IPC required by Unity's licensing service and display server. Installing the Editor and Windows build module succeeded, but the Editor exits before importing the project. This is a source prototype, not a tested downloadable release. See [validation](docs/VALIDATION.md) and the [installation record](docs/VM-INSTALLATION.md).
+**Current validation:** this development phase passes 21 shared gameplay/story scenarios in .NET 8, source parsing, terrain checksum checks, and Unity metadata checks. The new lighting, terrain material, story UI, and local Windows workflow still require an actual Editor/player run. An earlier source revision successfully built and ran on a hosted Windows machine; that does not validate the changes in this phase. See [validation](docs/VALIDATION.md).
+
+**On your Windows PC:** close the Unity project, then double-click `native/Build-And-Test-Windows.cmd`. With the pinned Editor installed and activated, this runs Unity tests, builds the player, captures screenshots and 51 seconds of scripted gameplay, and runs 50/100/200-unit frame-time benchmarks using the PC's graphics driver. Results go into a new `native/unity/Builds/QA/<timestamp>/Deliverables` folder. FFmpeg on PATH adds an MP4; otherwise the original frames remain available. See [the local guide](docs/WINDOWS-LOCAL.md).
 
 ## Open in Unity
 
@@ -25,7 +27,10 @@ Preparation is repeatable and available separately at **Watchers → Prepare Pro
 - Stone Oath, War Drums, and the first Covenant weapon upgrade.
 - Nephilim AI gathering, production, housing, raids, and base defense.
 - Versioned save/load with resources, queues, construction, orders, paths, carried resources, cooldowns, hero state, AI timing, and explored fog. Save replacement retains a `.bak` copy.
-- Procedural faction models merged by material, terrain, sunlight, effects, synthesized sound, fog, minimap, health bars, HUD, settings, control groups, and a skippable opening.
+- Procedural faction models merged by material, synthesized sound, fog, minimap, health bars, HUD, control groups, and a skippable opening.
+- Reactive River Foothold dialogue, three live objectives, urgent raid/city warnings, persistent story history, and a paused chronicle view (`J`). Existing v1 saves acquire narrative state when loaded.
+- Linear-light rendering, ACES tone mapping, bloom, color grading, a procedural sky, and Performance/Balanced/Cinematic presets. The highest preset uses four shadow cascades, a 4096 shadow map and 4× MSAA; those settings are not a measured performance guarantee.
+- CC0 scanned terrain albedo, normal and occlusion maps from Poly Haven, and distinct bronze/stone/emissive material responses.
 
 The native catalog is generated from `src/data.js`. Run `node native/tools/export-data.mjs` after changing the selected browser definitions. Native gameplay code deliberately implements a subset; read the differences below before assuming full browser parity.
 
@@ -42,10 +47,11 @@ The native catalog is generated from `src/data.js`. Run `node native/tools/expor
 | Ctrl + 1–5 / 1–5 | Save / recall control groups |
 | H | Center home |
 | F5 / F9 | Save / load |
+| J | Open / close the story chronicle; pauses simulation |
 | Escape | Cancel placement or pause |
 | Minimap left / right click | Pan / move selection |
 
-The initial layout targets desktop windows of at least 1280×720. Mobile controls are not ported.
+The initial layout targets desktop windows of at least 1024×720. Mobile controls are not ported.
 
 ## Verify without Unity
 
@@ -54,6 +60,7 @@ Install the .NET 8.0.4xx SDK (8.0.428 or a later servicing patch), Node.js, and 
 ```sh
 node native/tools/export-data.mjs --check
 python3 native/tools/metadata.py --check
+python3 native/tools/verify-assets.py
 dotnet run --project native/tests/Watchers.SimTests.csproj -c Release
 dotnet run --project native/tests/Watchers.SimTests.csproj -c Release -- --benchmark
 ```
@@ -64,7 +71,7 @@ The benchmark reports **simulation CPU time**, not rendered FPS. It advances 30 
 
 ## Verify in Unity
 
-Run **Window → General → Test Runner → EditMode → Run All**. The `Watchers.Tests` assembly contains the same 14 scenarios, including Unity JSON round trips.
+Run **Window → General → Test Runner → EditMode → Run All**. The `Watchers.Tests` assembly contains the same 21 scenarios plus two rendering-asset checks, including Unity JSON round trips.
 
 For command-line tests, use the installed Editor with `-batchmode -projectPath <native/unity> -runTests -testPlatform EditMode -testResults <results.xml> -logFile <editor-tests.log>`. Do not add `-quit` to the test-runner command; let the test runner finish and exit.
 
@@ -113,4 +120,4 @@ Native saves are schema version 1 and preserve game state, not replay-level cros
 | `tests` | .NET runner, C# syntax checking, simulation benchmark |
 | `tools` | Browser-data export, metadata validation, build scripts |
 
-Continue with [PROGRESS.md](PROGRESS.md). All native artwork and audio in this milestone are generated by repository code. There are no external art packs or paid assets.
+Continue with [PROGRESS.md](PROGRESS.md). Character/building models and sound are generated by repository code. Terrain uses the bundled CC0 maps documented in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). No paid assets are required.

@@ -1,6 +1,6 @@
 {
   "name": "Watchers.Tests",
-  "references": ["Watchers.Core"],
+  "references": ["Watchers.Core", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
   "includePlatforms": ["Editor"],
   "optionalUnityReferences": ["TestAssemblies"]
 }

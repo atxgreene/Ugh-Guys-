@@ -1,48 +1,51 @@
-# Verification record
+# Verification record — River Foothold presentation phase
 
-This record covers the initial Unity native source prototype. It separates executed checks from checks that require Unity.
+This record distinguishes the current source checks from historical native-player evidence. The working session is Linux; the user's Windows PC is not exposed to its tools.
 
-| Check | Result |
+| Current-phase check | Result |
 | --- | --- |
-| Core C# compilation, .NET SDK 8.0.428, Release | Passed, warnings treated as errors |
-| Shared gameplay scenarios through the .NET adapter | 14 / 14 passed |
-| C# 9 parsing of all ten Unity source files | Passed, zero syntax errors |
-| Exported roster parity with `src/data.js` | 16 definitions verified |
-| Committed Unity asset metadata | 24 GUIDs verified |
-| Shell build script syntax | Passed |
-| Existing browser production build | Passed |
-| Existing browser counter-balance audit | Passed |
-| Core, runtime, and Editor C# compiled against installed Unity SDK | Passed on December 17, 2026; fixed URP settings visibility and shadow enum ambiguity |
-| Unity Editor and Windows Mono module installation | Passed; official archive sizes and MD5 values verified |
-| Actual Editor startup and project import | Blocked before import; licensing IPC fails, exit 199 |
-| Unity package resolution, assembly-definition graph, and shader compilation | Not run |
-| Unity EditMode scenarios with `JsonUtility` | Not run |
-| Unity rendering, UI, input, and audio | Not run |
-| Windows player build and execution | Not run |
-| PowerShell packaging on Windows | Not run |
-| Rendered FPS / GPU performance | Not measured |
+| .NET SDK 8.0.428 Release compilation, warnings as errors | Passed |
+| Shared gameplay/story scenarios through .NET JSON | 21 / 21 passed |
+| C# 9 source parsing | 15 files, zero syntax errors |
+| Browser/native catalog parity | 16 definitions verified |
+| Unity metadata | 35 GUIDs verified |
+| Bundled terrain asset SHA-256 and size checks | All three original maps match their source manifest |
+| PowerShell parser | All three build/verification scripts passed |
+| Verifier failure-retention test with a real failed process | Passed on Linux/PowerShell 7.4.13: failed report and checksums retained; no player fabricated |
+| Current Unity SDK API compile | Pending final compilation in this session |
+| Current Editor import / package resolution / shader compilation | Not executed |
+| Current Unity EditMode tests | Not executed; 21 shared cases plus 2 rendering-asset checks are ready |
+| Current Windows player and screenshot/video capture | Not executed |
+| Current graphics quality, audio, input, save/restart in player | Not playtested |
+| Current rendered frame times on user's GPU | Not measured |
 
-The initial simulation checks used Debian 13 x86_64 on an Intel Xeon Platinum 8573C, without Unity installed. On December 17, 2026, the official Unity Editor and Windows build module were installed. The current VM denies Unix socket creation, which prevents both Unity licensing IPC and display startup. The Editor exits before importing the project. No Windows executable or gameplay capture was produced. See [VM-INSTALLATION.md](VM-INSTALLATION.md).
+The PowerShell failure test uses an in-memory copy with only the Windows OS preflight removed and a process that exits unsuccessfully. It exercises error reporting and evidence retention; it does not emulate Unity or establish Windows process compatibility. The Windows script itself retains the OS preflight.
 
-The additional SDK check used the installed Editor's Roslyn compiler, .NET Standard 2.1 references, Unity module assemblies, and its bundled URP template assemblies. It compiled `Watchers.Core`, `Watchers.Runtime`, and `Watchers.Editor` separately as C# 9 libraries with no compiler errors. The bundled URP package is 17.3.0. This is a C# API check, not a successful Editor import: package resolution, actual assembly-definition references, scene serialization, shader variants, Unity tests, and runtime behavior still need validation.
+## Historical native evidence
 
-The SDK is explicitly selected by the root `global.json`. This prevents a newer SDK preinstalled on a CI runner from supplying compiler assemblies that target a newer runtime than the net8.0 test executable.
+Hosted Windows run [50234679305](https://github.com/atxgreene/Ugh-Guys-/actions/runs/50234679305) built source `93089c85354ddb9a77592d999e0cdfb78a27c019` with Unity 6000.3.30f1. It imported the project, passed 14 earlier EditMode tests, produced a Windows x64 player and executed the extracted executable. The capture report recorded 765 real frames at 1024×720, all four gameplay checks true (construction, training, combat, save restoration), and no errors. The graphics device was Microsoft Basic Render Driver / Direct3D 11.
+
+The run failed its then-1280-pixel width gate. Executable and image outputs were not retained, so it did not deliver a downloadable build or screenshots. Later source requests 1024×720 and retains artifacts on later failures. This historical run does **not** validate the new rendering, textures, narrative UI or local verifier in the current phase.
 
 ## Simulation benchmark
 
-Release .NET build, 20 Hz simulation, one-second warmup, 600 measured ticks (30 simulated seconds). Each load adds the stated number of high-HP combat units to the standard battlefield so they remain active. There is no Unity rendering in this measurement. Shared VM scheduling and garbage collection can affect the maximum.
+The presentation-phase .NET benchmark used a 20 Hz simulation, one-second warmup and 600 measured ticks. Added combat units had inflated HP to sustain load. No rendering or real-time player execution was measured.
 
-| Added combat units | Mean ms / tick | 95th percentile ms / tick | Maximum ms / tick |
+| Added combat units | Mean ms / tick | p95 ms / tick | Maximum ms / tick |
 | --- | ---: | ---: | ---: |
-| 50 | 0.725 | 1.094 | 2.858 |
-| 100 | 0.743 | 1.144 | 2.073 |
-| 200 | 3.155 | 4.065 | 32.925 |
+| 50 | 0.506 | 0.637 | 3.160 |
+| 100 | 0.724 | 1.851 | 5.014 |
+| 200 | 2.320 | 3.406 | 9.287 |
 
-These results are not FPS estimates and do not establish a maximum supported army size.
+These figures are host-dependent simulation timings, not FPS estimates or a supported maximum army size.
 
-## Covered scenarios
+## Coverage
 
-Harvest conservation and delivered resources; construction payment, overlap rejection, completion, and HP; pathfinding around existing and newly placed structures; production completion and faction checks; queued supply and cancellation refunds; command ownership and visibility; hero rank gates, one-hero limit, permanent path, and mastery; damage, friendly-fire avoidance, ability/rite cooldowns, and repairs; save round trips and continued economy; persistent exploration; AI gathering, buildings, and training; both match outcomes; upgrade costs and completion; unsupported save-version rejection.
+The original 14 scenarios cover resource conservation, construction, navigation, production, supply, ownership, hero progression, abilities, saves, fog, AI, outcomes, research and invalid schemas. Seven new scenarios cover actual mission progression, queued/current dialogue save continuity, visibility-gated discovery and raid warnings, urgent interruption/resumption, one-shot dialogue, both endings, and old/malformed narrative-state migration.
+
+Two Unity-only cases validate serialized post-processing/sky/ground resources and linear/HDR/shadow pipeline configuration. They inspect prepared assets; even passing them cannot establish the visual appearance of a rendered player.
+
+Use [WINDOWS-LOCAL.md](WINDOWS-LOCAL.md) to produce current native evidence, then complete [ACCEPTANCE.md](ACCEPTANCE.md). Record the exact source commit and whether the working tree was dirty.
 
 ## API references used
 

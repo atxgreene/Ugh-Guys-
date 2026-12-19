@@ -14,7 +14,8 @@ namespace Watchers.Unity
         public readonly Models Models;
         public readonly Texture2D Minimap;
         public readonly Battle Game;
-        readonly Texture2D fog, groundTexture;
+        public readonly RiverAtmosphere Atmosphere;
+        readonly Texture2D fog;
         readonly Material fogMaterial, groundMaterial, effectMaterial;
         readonly Mesh terrain;
         readonly Dictionary<int, GameObject> actors = new Dictionary<int, GameObject>();
@@ -65,16 +66,12 @@ namespace Watchers.Unity
             sun.intensity = 1.8f;
             sun.shadows = LightShadows.Soft;
             light.transform.rotation = Quaternion.Euler(48, -35, 0);
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.38f, .43f, .52f);
-            RenderSettings.fog = true;
-            RenderSettings.fogColor = Camera.backgroundColor;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .006f;
+            Atmosphere = new RiverAtmosphere(Root, Camera, sun);
             terrain = GroundMesh();
-            groundTexture = GroundTexture();
-            groundMaterial = new Material(Models.Material(Color.white));
-            groundMaterial.SetTexture("_BaseMap", groundTexture);
+            var groundAsset = Resources.Load<Material>("Materials/RiverGround");
+            if (groundAsset == null)
+                throw new InvalidOperationException("RiverGround is missing. Run Watchers > Prepare Project.");
+            groundMaterial = new Material(groundAsset);
             Surface("Floodplain", terrain, groundMaterial, 0);
             fog = new Texture2D(64, 64, TextureFormat.RGBA32, false)
             {
@@ -170,27 +167,8 @@ namespace Watchers.Unity
             mesh.uv = uv;
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             return mesh;
-        }
-
-        Texture2D GroundTexture()
-        {
-            var texture = new Texture2D(256, 256);
-            var colors = new Color[256 * 256];
-            for (int z = 0; z < 256; z++)
-                for (int x = 0; x < 256; x++)
-                {
-                    float noise = Mathf.PerlinNoise(x * .05f + Game.State.seed * .001f, z * .05f);
-                    Color c = Color.Lerp(new Color(.19f, .23f, .17f), new Color(.42f, .38f, .27f), noise);
-                    float road = Mathf.Abs(z - (x * .93f + 5));
-                    if (road < 5)
-                        c = Color.Lerp(c, new Color(.45f, .37f, .25f), .7f);
-                    colors[z * 256 + x] = c;
-                }
-
-            texture.SetPixels(colors);
-            texture.Apply();
-            return texture;
         }
 
         public void Sync(float dt, HashSet<int> selected)
@@ -390,6 +368,7 @@ namespace Watchers.Unity
 
         public void Dispose()
         {
+            Atmosphere.Dispose();
             if (Root != null)
             {
                 Root.gameObject.SetActive(false);
@@ -399,7 +378,6 @@ namespace Watchers.Unity
             Models.Dispose();
             Object.Destroy(fog);
             Object.Destroy(Minimap);
-            Object.Destroy(groundTexture);
             Object.Destroy(fogMaterial);
             Object.Destroy(groundMaterial);
             Object.Destroy(effectMaterial);

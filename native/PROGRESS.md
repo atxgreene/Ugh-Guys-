@@ -1,40 +1,26 @@
-# Native development checkpoint
+# Native development checkpoint — December 18, 2026
 
-## Implemented
+The current branch adds the River Foothold presentation and narrative phase to the Unity skirmish. It remains a development prototype with procedural units and buildings, one Covenant battlefield and a limited Nephilim opponent.
 
-The first Unity project and Covenant skirmish source now live in `native/unity`. The project pins Unity 6000.3.30f1 and URP 17.3.0. Core C# is independent of Unity, with a shared .NET/Unity test suite and browser-data export. The committed scene references the runtime bootstrap. Editor preparation creates the rendering assets and configures builds. Windows packaging includes all runtime files and a checksum.
+## Implemented this phase
 
-## Verification boundary
+- Linear-light URP rendering, authored ACES/bloom/color/vignette profile, procedural sky, warm sun and cool ambient lighting.
+- Three persisted quality presets, up to four cascades / 4096 sun shadows / 4× MSAA, a working light-shadow toggle, and runtime pipeline cleanup on restart.
+- Bundled CC0 scanned ground maps with normal and occlusion import, source attribution and integrity checks; metallic bronze and emissive material variants.
+- Ten reactive story beats, three live objectives, urgent warnings, a paused chronicle view and narrative save/load compatibility with old v1 saves.
+- A local Windows verifier and double-click launcher: Unity tests, real player build, fresh ZIP extraction, actual screenshot/frame capture, optional MP4 encoding and hardware frame-time benchmarks. Failed runs retain evidence and never return the PC's Unity license.
+- 21 shared simulation/story scenarios, plus two Unity rendering-asset tests awaiting execution in the Editor.
 
-The .NET core was compiled and gameplay scenarios executed in the development VM. On December 17, 2026, Unity 6000.3.30f1 and Windows Mono build support were installed and verified. The core, runtime, and Editor assemblies also compiled against the installed SDK using its Roslyn compiler. This caught and fixed URP setup API errors. This SDK check does not perform Unity package resolution, scene import, shader compilation, or playtesting.
+## Validation boundary
 
-The actual Editor launch exits with code 199 because the VM rejects the local Unix sockets needed by Unity's licensing service. The display server cannot open its local sockets either. Permission escalation is disabled. Unity CLI 1.4.0 was installed with telemetry disabled; its browser sign-in was cancelled once the VM restriction was confirmed. No license was activated. Signing in alone cannot fix this host restriction. See [VM-INSTALLATION.md](docs/VM-INSTALLATION.md) for the evidence and installed paths. There is still no native executable, gameplay screenshot, or gameplay video from this checkpoint.
+The current .NET tests, C# syntax, terrain checksums, asset metadata and PowerShell parsing pass in the Linux development workspace. See [VALIDATION.md](docs/VALIDATION.md) for exact evidence and pending checks. This chat does not expose the user's Windows filesystem, GPU, desktop or Unity session. Installing ChatGPT on the PC does not by itself change this execution environment.
 
-## Exact continuation
+Historical Windows run [50234679305](https://github.com/atxgreene/Ugh-Guys-/actions/runs/50234679305), source `93089c85354ddb9a77592d999e0cdfb78a27c019`, did import Unity, pass 14 earlier EditMode cases, build a Windows player, and render 765 frames with all four gameplay checks true. Its width gate failed at 1024 rather than requested 1280 pixels. The executable/images were not retained in that run. Subsequent source fixed the resolution gate and artifact retention. Those historical results do not validate this phase's new rendering or UI.
 
-The hosted Windows run [50234679305](https://github.com/atxgreene/Ugh-Guys-/actions/runs/50234679305), source `93089c85354ddb9a77592d999e0cdfb78a27c019`, successfully installed and activated Unity, imported the project, passed all 14 Unity EditMode scenarios, and built Windows x64. The extracted executable rendered all 765 demo frames with no logged errors and passed construction, training, combat, and save-restoration checks. Its capture report failed only because the hosted desktop clamped the requested width from 1280 to 1024 pixels. That run did not publish its executable or images. The workflow now requests and validates 1024×720, and preserves files for review if a later verification gate fails. A new runner needs a new Unity sign-in before producing the final downloadable artifacts.
+## Continue on the Windows machine
 
-The next execution route is the **Native Windows player** GitHub Actions workflow. It includes account sign-in, Editor import, EditMode tests, Windows packaging, and an actual standalone capture sequence. See [WINDOWS-CI.md](docs/WINDOWS-CI.md). The added runtime capture code passes SDK compilation; all 14 shared scenarios pass in an additional local .NET 6 harness using the installed SDK runtime, and the demonstration's construction/training timing was checked. The hosted workflow and its graphics capture still need to execute successfully before a native download can be delivered.
+Run `native/Build-And-Test-Windows.cmd` from this branch with an activated Unity 6000.3.30f1 Editor and Windows Mono support. See [WINDOWS-LOCAL.md](docs/WINDOWS-LOCAL.md). Inspect the actual player and complete [ACCEPTANCE.md](docs/ACCEPTANCE.md) before calling the build playtested or releasing it. The hosted workflow remains available but needs account activation on each temporary runner.
 
-1. Use a Windows machine or build runner that permits Unity's normal licensing and local IPC services. Fetch this branch and add `native/unity` to an activated Unity 6000.3.30f1 Editor with Windows Build Support (Mono). Do not repeat the download in this restricted VM expecting that to resolve the launch failure.
-2. Let import finish, use **Watchers → Open Battlefield**, and fix any Editor compile/import issues before treating the project as runnable.
-3. Run the Unity EditMode scenarios, then the full native acceptance checklist in `docs/ACCEPTANCE.md`.
-4. Run `native/tools/build.ps1`, launch the real player, and collect the rendered benchmarks. Attach the ZIP, SHA-256, and actual gameplay captures to the review.
+Do not reinstall the full Editor in the restricted Linux host expecting to resolve its known licensing/display IPC restrictions. SDK reference extraction can type-check C# but cannot prove shader import or real rendering.
 
-Core checks, from the repository root:
-
-```sh
-node native/tools/export-data.mjs --check
-python3 native/tools/metadata.py --check
-dotnet run --project native/tests/Watchers.SimTests.csproj -c Release -- --benchmark
-```
-
-## Next milestones
-
-1. Resolve Editor/player validation issues, improve input feel and readability, and measure real render cost.
-2. Refine movement for large units and dense groups, strengthen save validation, replace prototype UI where needed, and add unit/attack animation.
-3. Add the full Covenant roster and upgrades, then a complete Nephilim roster, then the Watcher Remnant with faction-specific mechanics.
-4. Port campaign missions and boss behaviors one act at a time, preserving the browser story and progression.
-5. Improve world art, lighting, sound, and cinematic presentation based on playtests.
-6. Expand unit counts based on CPU/GPU profiles. Introduce Jobs/Burst only for measured bottlenecks.
-7. Establish and test the replay/network protocol before implementing multiplayer.
+The [production plan](docs/PRODUCTION-PLAN.md) sets the next authored-art, animation, story, sound, performance and campaign milestones. No full-campaign, hyperrealistic-art or massive-army claim is justified by this checkpoint.

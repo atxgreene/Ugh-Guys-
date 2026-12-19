@@ -22,7 +22,14 @@ namespace Watchers.Tests
             "ai",
             "victory",
             "research",
-            "invalid-save"
+            "invalid-save",
+            "story-progression",
+            "story-save",
+            "story-visibility",
+            "story-priority",
+            "story-once",
+            "story-endings",
+            "story-legacy"
         };
         static void Check(bool condition, string message)
         {
@@ -281,6 +288,129 @@ namespace Watchers.Tests
                     }
 
                     Check(failed, "Unknown save schema accepted");
+                    break;
+                }
+
+                case "story-progression":
+                {
+                    Check(RiverStory.Objective(b).StartsWith("01"), "Opening goal is missing");
+                    b.Step();
+                    Check(b.State.chronicle.current == "arrival", "Arrival did not lead the story");
+                    var hall = b.Spawn(0, "barracks", new Point(36, 25), false);
+                    b.Step();
+                    Check(!b.State.chronicle.seen.Contains("barracks"), "Unfinished barracks advanced story");
+                    hall.complete = true;
+                    b.Step();
+                    Check(b.State.chronicle.pending.Contains("barracks"), "Completed barracks did not queue dialogue");
+                    Check(RiverStory.Objective(b).StartsWith("02"), "Army goal did not unlock");
+                    b.Spawn(0, "spearman", new Point(28, 35));
+                    b.Spawn(0, "archer", new Point(30, 35));
+                    b.Step();
+                    Check(RiverStory.Objective(b).StartsWith("03"), "Final objective did not unlock");
+                    hall.hp = 0;
+                    Check(RiverStory.Objective(b).StartsWith("01"), "Lost barracks did not restore rebuild guidance");
+                    break;
+                }
+
+                case "story-save":
+                {
+                    b.Step();
+                    b.Spawn(0, "barracks", new Point(36, 25));
+                    b.Spawn(0, "temple", new Point(40, 40));
+                    Advance(b, 3);
+                    var restored = new Battle(data, clone(b.State));
+                    Check(restored.State.chronicle.current == "arrival", "Active dialogue lost on load");
+                    Near(restored.State.chronicle.remaining, b.State.chronicle.remaining, "Dialogue timer reset on load");
+                    Check(restored.State.chronicle.pending.SequenceEqual(b.State.chronicle.pending), "Pending dialogue lost or reordered");
+                    Advance(b, 26);
+                    Advance(restored, 26);
+                    Check(restored.State.chronicle.current == b.State.chronicle.current, "Dialogue diverged after load");
+                    Check(restored.State.chronicle.seen.SequenceEqual(b.State.chronicle.seen), "Story history diverged after load");
+                    break;
+                }
+
+                case "story-visibility":
+                {
+                    b.Step();
+                    Check(!b.State.chronicle.seen.Contains("hearth"), "Story revealed a hidden enemy building");
+                    b.Spawn(0, "spearman", new Point(104, 96));
+                    b.UpdateFog();
+                    b.Step();
+                    Check(b.State.chronicle.seen.Contains("hearth"), "Scouting the Hearth did not reveal its story");
+                    b.Spawn(1, "raider", b.Home(0).pos + new Point(8, 0));
+                    b.UpdateFog();
+                    b.Step();
+                    Check(b.State.chronicle.seen.Contains("raid"), "Visible raid had no warning");
+                    b.Home(0).hp = b.MaxHp(b.Home(0)) * .3f;
+                    b.Step();
+                    Check(b.State.chronicle.seen.Contains("danger"), "Damaged city had no warning");
+                    break;
+                }
+
+                case "story-once":
+                {
+                    var hall = b.Spawn(0, "barracks", new Point(36, 25));
+                    Advance(b, 40);
+                    Check(b.State.chronicle.seen.Count(id => id == "barracks") == 1, "Repeated completion dialogue");
+                    Check(b.State.chronicle.pending.Count == 0 && b.State.chronicle.current == "", "Story failed to drain");
+                    hall.hp = 0;
+                    b.Step();
+                    b.Spawn(0, "barracks", new Point(40, 30));
+                    b.Step();
+                    Check(!b.State.chronicle.pending.Contains("barracks") && b.State.chronicle.current == "", "Rebuilding replayed old dialogue");
+                    break;
+                }
+
+                case "story-priority":
+                {
+                    b.Step();
+                    b.Spawn(0, "temple", new Point(40, 40));
+                    b.Step();
+                    b.Home(0).hp = b.MaxHp(b.Home(0)) * .3f;
+                    b.Step();
+                    Check(b.State.chronicle.current == "danger", "Urgent warning waited behind exposition");
+                    Check(b.State.chronicle.pending.Contains("arrival"), "Interrupted dialogue was discarded");
+                    var restored = new Battle(data, clone(b.State));
+                    Advance(restored, 13);
+                    Check(restored.State.chronicle.current == "arrival", "Interrupted dialogue did not resume after the warning");
+                    break;
+                }
+
+                case "story-endings":
+                {
+                    b.Step();
+                    b.Spawn(0, "temple", new Point(40, 40));
+                    b.Step();
+                    b.Home(1).hp = 0;
+                    b.Step();
+                    Check(b.State.chronicle.current == "victory" && b.State.chronicle.pending.Count == 0, "Victory buried behind old dialogue");
+                    var loss = new Battle(data);
+                    loss.Home(0).hp = 0;
+                    loss.Step();
+                    Check(loss.State.chronicle.current == "defeat", "Defeat had no ending");
+                    var restored = new Battle(data, clone(b.State));
+                    Check(restored.State.chronicle.current == "victory", "Ending lost on load");
+                    break;
+                }
+
+                case "story-legacy":
+                {
+                    var old = clone(b.State);
+                    old.chronicle = null;
+                    var restored = new Battle(data, old);
+                    restored.Step();
+                    Check(restored.State.chronicle.current == "arrival", "Legacy v1 save could not start story");
+                    var damaged = clone(b.State);
+                    damaged.chronicle.current = "unknown";
+                    damaged.chronicle.remaining = float.NaN;
+                    damaged.chronicle.seen.Add("unknown");
+                    damaged.chronicle.pending.Add("temple");
+                    damaged.chronicle.pending.Add("temple");
+                    restored = new Battle(data, damaged);
+                    restored.Step();
+                    Check(restored.State.chronicle.current == "temple", "Known queued dialogue was not recovered");
+                    Check(!restored.State.chronicle.seen.Contains("unknown"), "Unknown dialogue was retained");
+                    Check(restored.State.chronicle.seen.Count(id => id == "temple") == 1, "Malformed queue duplicated history");
                     break;
                 }
 

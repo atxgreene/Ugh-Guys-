@@ -77,7 +77,7 @@ switch ($Phase) {
         if (-not (Test-Path $results)) { throw 'Unity did not write EditMode test results.' }
         [xml]$xml = Get-Content $results
         $run = $xml.'test-run'
-        if ($run.result -ne 'Passed' -or [int]$run.passed -lt 14 -or [int]$run.failed -ne 0) {
+        if ($run.result -ne 'Passed' -or [int]$run.passed -lt 23 -or [int]$run.failed -ne 0) {
             throw 'Unity EditMode tests did not all pass.'
         }
         Invoke-Editor @('-quit','-executeMethod','Watchers.Editor.ProjectSetup.BuildWindows') 'build.log'

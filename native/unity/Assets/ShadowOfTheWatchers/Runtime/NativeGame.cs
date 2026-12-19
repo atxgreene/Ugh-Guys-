@@ -17,7 +17,10 @@ namespace Watchers.Unity
         readonly Dictionary<int, int[]> groups = new Dictionary<int, int[]>();
         Vector3 focus = new Vector3(24, 0, 26);
         float yaw = 35, distance = 42, accumulator, intro, toastTime, brightness = 1.8f;
-        bool menu = true, paused, settings, help, dragging, attackMove, reducedMotion;
+        bool menu = true, paused, settings, help, journal, dragging, attackMove, reducedMotion;
+        bool shadows = true;
+        int visualQuality = 1;
+        Vector2 journalScroll;
         Vector2 dragStart;
         string placing, toast = "", fatal = "";
         GameObject ghost;
@@ -27,6 +30,7 @@ namespace Watchers.Unity
         readonly System.Diagnostics.Stopwatch simWatch = new System.Diagnostics.Stopwatch();
         float benchmarkTime;
         int benchmarkCount;
+        string benchmarkDirectory;
         readonly List<float> frameTimes = new List<float>(), simTimes = new List<float>();
         string SavePath
         {
@@ -56,11 +60,30 @@ namespace Watchers.Unity
                 brightness = PlayerPrefs.GetFloat("brightness", 1.8f);
                 AudioListener.volume = PlayerPrefs.GetFloat("volume", .6f);
                 reducedMotion = PlayerPrefs.GetInt("reducedMotion", 0) == 1;
+                visualQuality = Mathf.Clamp(PlayerPrefs.GetInt("visualQuality", 1), 0, 2);
+                shadows = PlayerPrefs.GetInt("shadows", 1) == 1;
                 ghostMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 white = Texture2D.whiteTexture;
                 Begin(new Battle(data), false);
                 menu = true;
                 string[] args = Environment.GetCommandLineArgs();
+                int shadowsArg = Array.IndexOf(args, "-watchersShadows");
+                if (shadowsArg >= 0 && shadowsArg + 1 < args.Length)
+                {
+                    shadows = args[shadowsArg + 1] != "0";
+                    view.Atmosphere.SetQuality(visualQuality, shadows);
+                }
+
+                int qualityArg = Array.IndexOf(args, "-watchersQuality");
+                if (qualityArg >= 0 && qualityArg + 1 < args.Length && int.TryParse(args[qualityArg + 1], out int requestedQuality))
+                {
+                    visualQuality = Mathf.Clamp(requestedQuality, 0, 2);
+                    view.Atmosphere.SetQuality(visualQuality, shadows);
+                }
+
+                int outputArg = Array.IndexOf(args, "-watchersOutput");
+                if (outputArg >= 0 && outputArg + 1 < args.Length)
+                    benchmarkDirectory = Path.GetFullPath(args[outputArg + 1]);
                 int index = Array.IndexOf(args, "-watchersBenchmark");
                 if (index >= 0 && index + 1 < args.Length && int.TryParse(args[index + 1], out benchmarkCount))
                     StartBenchmark(Mathf.Clamp(benchmarkCount, 1, 500));
@@ -90,10 +113,12 @@ namespace Watchers.Unity
             menu = false;
             attackMove = false;
             settings = false;
+            help = journal = dragging = false;
             focus = BattleView.Position(Game.Home(0) != null ? Game.Home(0).pos : new Point(22, 24));
             distance = 42;
             yaw = 35;
             view.SetBrightness(brightness);
+            view.Atmosphere.SetQuality(visualQuality, shadows);
             CameraPose(0);
         }
 
@@ -114,7 +139,7 @@ namespace Watchers.Unity
             }
 
             simWatch.Restart();
-            if (!menu && !paused && intro <= 0 && !Game.Over)
+            if (!menu && !paused && !settings && !help && !journal && intro <= 0 && !Game.Over)
             {
                 accumulator = Mathf.Min(accumulator + frameDelta, .25f);
                 int steps = 0;
@@ -155,15 +180,19 @@ namespace Watchers.Unity
                     settings = false;
                 else if (help)
                     help = false;
+                else if (journal)
+                    journal = false;
                 else
                     paused = !paused;
             }
 
+            if (Input.GetKeyDown(KeyCode.J) && !settings && !help && !paused)
+                journal = !journal;
             if (Input.GetKeyDown(KeyCode.F5))
                 Save();
             if (Input.GetKeyDown(KeyCode.F9))
                 Load();
-            if (paused || settings || help || Game.Over)
+            if (paused || settings || help || journal || Game.Over)
                 return;
             Vector3 right = Quaternion.Euler(0, yaw, 0) * Vector3.right, forward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             float x = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
@@ -316,7 +345,8 @@ namespace Watchers.Unity
 
         bool OverUi(Vector3 mouse)
         {
-            return mouse.y < 200 || mouse.y > Screen.height - 52;
+            var gui = new Vector2(mouse.x, Screen.height - mouse.y);
+            return mouse.y < 200 || mouse.y > Screen.height - 52 || (StoryVisible && (ObjectiveRect.Contains(gui) || (RiverStory.Find(Game.State.chronicle.current) != null && DialogueRect.Contains(gui))));
         }
 
         bool Ground(out Point point)
@@ -528,7 +558,7 @@ namespace Watchers.Unity
             {
                 Box(new Rect(0, Screen.height - 190, Screen.width, 190), new Color(.02f, .025f, .035f, .92f));
                 GUI.Label(new Rect(50, Screen.height - 165, 700, 50), "THE RIVER FOOTHOLD", title);
-                GUI.Label(new Rect(52, Screen.height - 106, 700, 50), "The Covenant returns to the river. Beyond the cedars, the clans gather.\nBuild your city. Raise your host. Destroy the enemy Hearth.", label);
+                GUI.Label(new Rect(52, Screen.height - 106, 700, 50), "The river has begun returning the dead. Parker asks the Covenant to hold the crossing until morning. Beyond the cedars, something has learned your name.", label);
                 if (Button(new Rect(Screen.width - 200, 32, 170, 40), "Begin battle"))
                     intro = 0;
                 return;
@@ -537,6 +567,7 @@ namespace Watchers.Unity
             Topbar();
             BottomPanel();
             HealthBars();
+            DrawStory();
             if (dragging && placing == null)
             {
                 Rect rect = ScreenRect(dragStart, Input.mousePosition);
@@ -553,6 +584,8 @@ namespace Watchers.Unity
                 Overlay("BATTLE PAUSED", false);
             else if (help)
                 HelpPanel();
+            else if (journal)
+                JournalPanel();
             DrawToast();
             if (captureActive)
                 GUI.Label(new Rect(18, 56, Screen.width - 36, 24), "SCRIPTED GAMEPLAY DEMO  ·  " + captureCaption, small);
@@ -735,16 +768,22 @@ namespace Watchers.Unity
 
         void Overlay(string heading, bool ended)
         {
-            Rect r = new Rect(Screen.width / 2 - 230, Screen.height / 2 - 140, 460, 280);
+            Rect r = new Rect(Screen.width / 2 - 230, Screen.height / 2 - 170, 460, 340);
             Box(r, new Color(.035f, .04f, .055f, .98f));
             GUI.Label(new Rect(r.x + 25, r.y + 24, 410, 70), heading, title);
+            if (ended)
+            {
+                var ending = RiverStory.Find(Game.State.winner == 0 ? "victory" : "defeat");
+                GUI.Label(new Rect(r.x + 25, r.y + 102, 410, 128), ending.text, label);
+            }
+
             if (!ended && Button(new Rect(r.x + 25, r.y + 105, 195, 40), "Resume"))
                 paused = false;
             if (!ended && Button(new Rect(r.x + 240, r.y + 105, 195, 40), "Save battle [F5]"))
                 Save();
-            if (Button(new Rect(r.x + 25, r.y + 165, 195, 40), "Restart battle"))
+            if (Button(new Rect(r.x + 25, r.y + 260, 195, 40), "Restart battle"))
                 Begin(new Battle(data), true);
-            if (Button(new Rect(r.x + 240, r.y + 165, 195, 40), "Return to menu"))
+            if (Button(new Rect(r.x + 240, r.y + 260, 195, 40), "Return to menu"))
             {
                 menu = true;
                 paused = false;
@@ -755,24 +794,33 @@ namespace Watchers.Unity
 
         void SettingsPanel()
         {
-            Rect r = new Rect(Screen.width / 2 - 230, Screen.height / 2 - 170, 460, 340);
+            Rect r = new Rect(Screen.width / 2 - 260, Screen.height / 2 - 220, 520, 440);
             Box(r, new Color(.035f, .04f, .055f, .99f));
-            GUI.Label(new Rect(r.x + 25, r.y + 20, 410, 45), "SETTINGS", title);
-            GUI.Label(new Rect(r.x + 25, r.y + 80, 180, 25), "Brightness", label);
-            brightness = GUI.HorizontalSlider(new Rect(r.x + 210, r.y + 87, 220, 20), brightness, .6f, 3);
+            GUI.Label(new Rect(r.x + 25, r.y + 20, 470, 45), "SETTINGS", title);
+            GUI.Label(new Rect(r.x + 25, r.y + 75, 180, 25), "Sunlight", label);
+            brightness = GUI.HorizontalSlider(new Rect(r.x + 210, r.y + 82, 280, 20), brightness, .6f, 3);
             view.SetBrightness(brightness);
-            GUI.Label(new Rect(r.x + 25, r.y + 125, 180, 25), "Audio", label);
-            AudioListener.volume = GUI.HorizontalSlider(new Rect(r.x + 210, r.y + 132, 220, 20), AudioListener.volume, 0, 1);
-            reducedMotion = GUI.Toggle(new Rect(r.x + 25, r.y + 175, 380, 30), reducedMotion, " Reduce opening camera motion");
-            bool shadows = QualitySettings.shadows != ShadowQuality.Disable;
-            bool next = GUI.Toggle(new Rect(r.x + 25, r.y + 215, 200, 30), shadows, " Shadows");
-            if (shadows != next)
-                QualitySettings.shadows = next ? ShadowQuality.All : ShadowQuality.Disable;
-            if (Button(new Rect(r.x + 25, r.y + 270, 410, 40), "Save settings"))
+            GUI.Label(new Rect(r.x + 25, r.y + 115, 180, 25), "Audio", label);
+            AudioListener.volume = GUI.HorizontalSlider(new Rect(r.x + 210, r.y + 122, 280, 20), AudioListener.volume, 0, 1);
+            GUI.Label(new Rect(r.x + 25, r.y + 160, 470, 25), "Rendering quality", label);
+            int nextQuality = GUI.SelectionGrid(new Rect(r.x + 25, r.y + 192, 470, 38), visualQuality, RiverAtmosphere.Presets, 3, button);
+            bool nextShadows = GUI.Toggle(new Rect(r.x + 25, r.y + 244, 200, 28), shadows, " Cast shadows");
+            if (nextQuality != visualQuality || nextShadows != shadows)
+            {
+                visualQuality = nextQuality;
+                shadows = nextShadows;
+                view.Atmosphere.SetQuality(visualQuality, shadows);
+            }
+
+            reducedMotion = GUI.Toggle(new Rect(r.x + 25, r.y + 280, 470, 28), reducedMotion, " Reduce opening camera motion");
+            GUI.Label(new Rect(r.x + 25, r.y + 318, 470, 42), "Performance reduces resolution and effects. Cinematic uses four shadow cascades and 4× MSAA.", small);
+            if (Button(new Rect(r.x + 25, r.y + 380, 470, 38), "Save settings"))
             {
                 PlayerPrefs.SetFloat("brightness", brightness);
                 PlayerPrefs.SetFloat("volume", AudioListener.volume);
                 PlayerPrefs.SetInt("reducedMotion", reducedMotion ? 1 : 0);
+                PlayerPrefs.SetInt("visualQuality", visualQuality);
+                PlayerPrefs.SetInt("shadows", shadows ? 1 : 0);
                 PlayerPrefs.Save();
                 settings = false;
                 paused = false;
@@ -784,7 +832,7 @@ namespace Watchers.Unity
             Rect r = new Rect(Screen.width / 2 - 280, Screen.height / 2 - 160, 560, 320);
             Box(r, new Color(.035f, .04f, .055f, .99f));
             GUI.Label(new Rect(r.x + 25, r.y + 20, 510, 45), "COMMAND THE COVENANT", title);
-            GUI.Label(new Rect(r.x + 25, r.y + 80, 510, 180), "WASD / arrows: pan · Wheel: zoom · Z / C: rotate\nLeft-click / drag: select · Shift: add to selection\nRight-click: move, gather, attack, build, or rally\nF: attack-move · X: hold · Q: selected abilities · G: Stone Oath\nCtrl + 1–5: assign group · 1–5: recall · H: home\nF5: save · F9: load · Esc: pause or cancel placement\nMinimap: click to pan, right-click to move.\nGather grain, timber, and bronze. Temples generate favor. Build housing when supply fills.", label);
+            GUI.Label(new Rect(r.x + 25, r.y + 80, 510, 180), "WASD / arrows: pan · Wheel: zoom · Z / C: rotate\nLeft-click / drag: select · Shift: add to selection\nRight-click: move, gather, attack, build, or rally\nF: attack-move · X: hold · Q: selected abilities · G: Stone Oath\nCtrl + 1–5: assign group · 1–5: recall · H: home\nF5: save · F9: load · J: chronicle · Esc: pause or cancel placement\nMinimap: click to pan, right-click to move.\nGather grain, timber, and bronze. Temples generate favor. Build housing when supply fills.", label);
             if (Button(new Rect(r.x + 25, r.y + 265, 510, 35), "Return to battle"))
                 help = false;
         }
@@ -808,6 +856,7 @@ namespace Watchers.Unity
         {
             menu = false;
             intro = 0;
+            Application.runInBackground = true;
             Game.State.aiEnabled = false;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
@@ -831,6 +880,10 @@ namespace Watchers.Unity
                 units = benchmarkCount,
                 cpu = SystemInfo.processorType,
                 gpu = SystemInfo.graphicsDeviceName,
+                graphicsApi = SystemInfo.graphicsDeviceType.ToString(),
+                quality = RiverAtmosphere.Presets[visualQuality],
+                unityVersion = Application.unityVersion,
+                shadows = shadows,
                 memoryMB = SystemInfo.systemMemorySize,
                 width = Screen.width,
                 height = Screen.height,
@@ -842,7 +895,9 @@ namespace Watchers.Unity
                 simP95Ms = Percentile(simTimes),
                 samples = frameTimes.Count
             };
-            string path = Path.Combine(Application.persistentDataPath, "benchmark-" + benchmarkCount + ".json");
+            string directory = benchmarkDirectory ?? Application.persistentDataPath;
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "benchmark-" + benchmarkCount + ".json");
             File.WriteAllText(path, JsonUtility.ToJson(report, true));
             Debug.Log("Benchmark saved: " + path);
             benchmarkCount = 0;
@@ -859,7 +914,8 @@ namespace Watchers.Unity
         sealed class BenchmarkReport
         {
             public int units, memoryMB, width, height, samples;
-            public string cpu, gpu;
+            public string cpu, gpu, graphicsApi, quality, unityVersion;
+            public bool shadows;
             public float frameMeanMs, frameP95Ms, frameMaxMs, simMeanMs, simP95Ms, simMaxMs;
         }
 

@@ -190,6 +190,8 @@ namespace Watchers.Core
         public List<ResourceNode> nodes = new List<ResourceNode>();
         public PlayerState[] players;
         public bool[] explored;
+        // Optional in existing v1 saves; restored by RiverStory.Normalize.
+        public ChronicleState chronicle;
     }
 
     public struct BattleEvent
