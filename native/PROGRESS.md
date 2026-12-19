@@ -13,7 +13,7 @@ The current branch adds the River Foothold presentation and narrative phase to t
 
 ## Validation boundary
 
-The current .NET tests, C# syntax, terrain checksums, asset metadata and PowerShell parsing pass in the Linux development workspace. See [VALIDATION.md](docs/VALIDATION.md) for exact evidence and pending checks. This chat does not expose the user's Windows filesystem, GPU, desktop or Unity session. Installing ChatGPT on the PC does not by itself change this execution environment.
+The current .NET tests, C# syntax, terrain checksums, asset metadata and PowerShell failure-path checks pass locally and in GitHub CI. All four assemblies also compile against official Unity SDK references; the pinned package graph still needs Editor verification. See [VALIDATION.md](docs/VALIDATION.md) for exact evidence and pending checks. This chat does not expose the user's Windows filesystem, GPU, desktop or Unity session. Installing ChatGPT on the PC does not by itself change this execution environment.
 
 Historical Windows run [50234679305](https://github.com/atxgreene/Ugh-Guys-/actions/runs/50234679305), source `93089c85354ddb9a77592d999e0cdfb78a27c019`, did import Unity, pass 14 earlier EditMode cases, build a Windows player, and render 765 frames with all four gameplay checks true. Its width gate failed at 1024 rather than requested 1280 pixels. The executable/images were not retained in that run. Subsequent source fixed the resolution gate and artifact retention. Those historical results do not validate this phase's new rendering or UI.
 

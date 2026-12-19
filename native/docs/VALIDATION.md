@@ -12,12 +12,16 @@ This record distinguishes the current source checks from historical native-playe
 | Bundled terrain asset SHA-256 and size checks | All three original maps match their source manifest |
 | PowerShell parser | All three build/verification scripts passed |
 | Verifier failure-retention test with a real failed process | Passed on Linux/PowerShell 7.4.13: failed report and checksums retained; no player fabricated |
-| Current Unity SDK API compile | Pending final compilation in this session |
+| Current Unity SDK reference compilation | Passed: Core, Runtime, Editor and Tests assemblies, zero compiler diagnostics |
 | Current Editor import / package resolution / shader compilation | Not executed |
 | Current Unity EditMode tests | Not executed; 21 shared cases plus 2 rendering-asset checks are ready |
 | Current Windows player and screenshot/video capture | Not executed |
 | Current graphics quality, audio, input, save/restart in player | Not playtested |
 | Current rendered frame times on user's GPU | Not measured |
+
+GitHub [Native simulation run 50440161520](https://github.com/atxgreene/Ugh-Guys-/actions/runs/50440161520) independently passed the catalog, terrain, metadata, PowerShell failure-path and 21 scenario checks for implementation commit `598aaac93e8e79e68d96d837e44defcbf857ee78`.
+
+The SDK compile used modular Unity 6000.3.30f1 engine/Editor references, .NET Standard 2.1 references, rendering assemblies from the Editor's bundled 3D template cache, and Unity's `com.unity.ext.nunit` 2.0.5 reference. All four project assemblies compiled separately as C# 9. The official Editor archive's size and published integrity value were checked before extracting references. The template's source lockfile names URP 17.0.1, while this project requests 17.3.0; the reference compile therefore does not prove the project's pinned package graph. Current URP 17.3 public APIs were also checked against their official documentation. Actual 17.3 package resolution, shader variants and rendering remain Editor checks.
 
 The PowerShell failure test uses an in-memory copy with only the Windows OS preflight removed and a process that exits unsuccessfully. It exercises error reporting and evidence retention; it does not emulate Unity or establish Windows process compatibility. The Windows script itself retains the OS preflight.
 

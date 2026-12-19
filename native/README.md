@@ -2,7 +2,7 @@
 
 The River Foothold is the first native battlefield: Covenant workers and soldiers against a Nephilim AI. The browser game remains at the repository root.
 
-**Current validation:** this development phase passes 21 shared gameplay/story scenarios in .NET 8, source parsing, terrain checksum checks, and Unity metadata checks. The new lighting, terrain material, story UI, and local Windows workflow still require an actual Editor/player run. An earlier source revision successfully built and ran on a hosted Windows machine; that does not validate the changes in this phase. See [validation](docs/VALIDATION.md).
+**Current validation:** this development phase passes 21 shared gameplay/story scenarios in .NET 8, source parsing, terrain checksum checks, and Unity metadata checks. All four assemblies also compile against official Unity SDK references; GitHub native CI passes. The new lighting, terrain material, story UI, and local Windows workflow still require an actual Editor/player run. An earlier source revision successfully built and ran on a hosted Windows machine; that does not validate the changes in this phase. See [validation](docs/VALIDATION.md).
 
 **On your Windows PC:** close the Unity project, then double-click `native/Build-And-Test-Windows.cmd`. With the pinned Editor installed and activated, this runs Unity tests, builds the player, captures screenshots and 51 seconds of scripted gameplay, and runs 50/100/200-unit frame-time benchmarks using the PC's graphics driver. Results go into a new `native/unity/Builds/QA/<timestamp>/Deliverables` folder. FFmpeg on PATH adds an MP4; otherwise the original frames remain available. See [the local guide](docs/WINDOWS-LOCAL.md).
 
